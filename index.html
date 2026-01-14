@@ -1,0 +1,2544 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Life Dashboard</title>
+  <style>
+    :root{
+      --bg:#0b0f14;
+      --muted:#94a3b8;
+      --text:#e5e7eb;
+      --shadow: 0 14px 40px rgba(0,0,0,.35);
+      --radius: 18px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans Arabic", "Noto Sans", sans-serif;
+
+      --accent:#60a5fa;
+      --good:#22c55e;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+
+      --bgIntensity:.28;
+      --bgAnim: 1;
+    }
+    *{box-sizing:border-box}
+    body{ margin:0; background: var(--bg); color:var(--text); font-family:var(--sans); }
+
+    /* Background engine */
+    .bgLayer{position:fixed; inset:0; z-index:-3; pointer-events:none;}
+    .bgOverlay{position:fixed; inset:0; z-index:-2; pointer-events:none; background: rgba(11,15,20,.78);}
+    .bgFX{position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:1; }
+
+    .bgQuote{
+      position:fixed; left:16px; bottom:16px; z-index:2;
+      max-width:min(560px, 92vw);
+      padding:10px 12px; border-radius:14px;
+      border:1px solid rgba(148,163,184,.14);
+      background: rgba(11,15,20,.45);
+      backdrop-filter: blur(10px);
+      display:none; line-height:1.55;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .bgQuote small{display:block; color: rgba(148,163,184,.9); margin-top:6px}
+
+    .wrap{max-width:1200px; margin:0 auto; padding:18px;}
+    .topbar{
+      display:flex; gap:12px; align-items:center; justify-content:space-between;
+      padding:14px 16px;
+      background:linear-gradient(180deg, rgba(17,24,36,.9), rgba(17,24,36,.65));
+      border:1px solid rgba(148,163,184,.12);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      position:sticky; top:12px; backdrop-filter: blur(10px); z-index:10;
+    }
+    .topbar .left{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .badge{
+      display:inline-flex; align-items:center; gap:8px; padding:8px 10px;
+      border:1px solid rgba(148,163,184,.16);
+      border-radius:999px; color:var(--muted);
+      background:rgba(148,163,184,.06);
+      font-size:13px;
+    }
+    .pill{
+      padding:8px 12px; border-radius:999px;
+      border:1px solid rgba(148,163,184,.18);
+      background:rgba(17,24,36,.45);
+      color:var(--text); cursor:pointer;
+    }
+    .pill:hover{border-color:rgba(96,165,250,.55)}
+
+    .grid{display:grid; grid-template-columns:1.25fr .9fr; gap:14px; margin-top:14px;}
+    @media (max-width:980px){ .grid{grid-template-columns:1fr;} }
+    .card{
+      background:linear-gradient(180deg, rgba(17,24,36,.9), rgba(17,24,36,.65));
+      border:1px solid rgba(148,163,184,.12);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:14px;
+    }
+    .card h2{margin:0 0 10px 0; font-size:16px; color:#f3f4f6}
+    .sub{color:var(--muted); font-size:13px}
+    .row{display:flex; gap:10px; align-items:center; justify-content:space-between}
+    .row.wrap{flex-wrap:wrap}
+    .kpi{display:flex; gap:10px; align-items:center}
+    .kpi .num{font-family:var(--mono); font-size:20px}
+    .bar{height:10px; background:rgba(148,163,184,.10); border-radius:999px; overflow:hidden; border:1px solid rgba(148,163,184,.10); margin-top:8px;}
+    .bar > div{height:100%; width:0%; background:linear-gradient(90deg, rgba(96,165,250,.95), rgba(34,197,94,.92));}
+    .status{font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid rgba(148,163,184,.16); color:var(--muted);}
+    .status.good{border-color:rgba(34,197,94,.35); color:rgba(34,197,94,.95); background:rgba(34,197,94,.08)}
+    .status.warn{border-color:rgba(245,158,11,.35); color:rgba(245,158,11,.95); background:rgba(245,158,11,.08)}
+    .status.bad{border-color:rgba(239,68,68,.35); color:rgba(239,68,68,.95); background:rgba(239,68,68,.08)}
+
+    .split{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    @media (max-width:700px){ .split{grid-template-columns:1fr;} }
+
+    .list{display:flex; flex-direction:column; gap:8px}
+    .item{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:10px; border-radius:14px;
+      border:1px solid rgba(148,163,184,.10);
+      background:rgba(11,15,20,.35);
+    }
+    .item .meta{display:flex; align-items:center; gap:10px}
+    .item label{display:flex; align-items:center; gap:10px; cursor:pointer}
+    input[type="checkbox"]{width:18px; height:18px; accent-color: var(--accent);}
+    .pts{font-family:var(--mono); color:var(--muted); font-size:12px}
+
+    .inputs{display:flex; gap:8px; flex-wrap:wrap}
+    input, select, textarea{
+      background:rgba(11,15,20,.55);
+      border:1px solid rgba(148,163,184,.16);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      outline:none; font-family:var(--sans);
+    }
+    textarea{min-height:84px; width:100%; resize:vertical}
+    button{
+      background:rgba(96,165,250,.16);
+      border:1px solid rgba(96,165,250,.35);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      font-family:var(--sans);
+    }
+    button:hover{border-color:rgba(96,165,250,.6)}
+    .danger{background:rgba(239,68,68,.14); border-color:rgba(239,68,68,.35)}
+    .small{font-size:12px; color:var(--muted)}
+    .hr{height:1px; background:rgba(148,163,184,.12); margin:10px 0}
+
+    .seg{display:inline-flex; gap:6px; padding:6px; border-radius:999px; border:1px solid rgba(148,163,184,.14); background:rgba(11,15,20,.28);}
+    .seg button{padding:8px 10px; border-radius:999px; border:1px solid transparent; background:transparent;}
+    .seg button.active{background:rgba(96,165,250,.18); border-color:rgba(96,165,250,.35)}
+
+    .cal{display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; margin-top:10px;}
+    .dow{color:var(--muted); font-size:12px; text-align:center; padding:6px 0}
+    .cell{
+      border:1px solid rgba(148,163,184,.10); border-radius:14px; min-height:78px;
+      background:rgba(11,15,20,.28); padding:8px; display:flex; flex-direction:column; gap:6px;
+    }
+    .cell .d{font-family:var(--mono); color:var(--muted); font-size:12px; display:flex; justify-content:space-between}
+    .task{
+      font-size:12px; line-height:1.2; padding:5px 7px; border-radius:10px;
+      border:1px solid rgba(148,163,184,.12);
+      background:rgba(17,24,36,.35);
+      display:flex; justify-content:space-between; gap:8px; align-items:center;
+    }
+    .task.done{opacity:.55; text-decoration: line-through}
+
+    .metrics{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;}
+    @media (max-width:700px){ .metrics{grid-template-columns:1fr;} }
+    .metric{
+      border:1px solid rgba(148,163,184,.10);
+      background:rgba(11,15,20,.28);
+      border-radius:14px;
+      padding:10px;
+      display:flex; gap:10px; align-items:center; justify-content:space-between;
+    }
+    .metric .label{display:flex; flex-direction:column; gap:4px}
+    .metric input{width:140px; text-align:center; font-family:var(--mono);}
+
+    canvas{width:100%; height:180px; border:1px solid rgba(148,163,184,.10); background:rgba(11,15,20,.22); border-radius:14px;}
+
+    /* Heatmap */
+    .heat{
+      display:grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap:6px;
+      margin-top:10px;
+    }
+    .heatCell{
+      height:26px;
+      border-radius:10px;
+      border:1px solid rgba(148,163,184,.10);
+      background: rgba(148,163,184,.06);
+      display:flex; align-items:center; justify-content:center;
+      font-family:var(--mono); font-size:11px; color: rgba(229,231,235,.75);
+      cursor:pointer;
+    }
+
+    /* Modal */
+    .modalBack{
+      position:fixed; inset:0; background:rgba(0,0,0,.55);
+      display:none; align-items:center; justify-content:center; z-index:50;
+      padding:16px;
+    }
+    .modal{
+      width:min(860px, 96vw);
+      border-radius:18px;
+      border:1px solid rgba(148,163,184,.16);
+      background:linear-gradient(180deg, rgba(17,24,36,.95), rgba(17,24,36,.75));
+      box-shadow: 0 20px 60px rgba(0,0,0,.45);
+      padding:14px;
+    }
+    .modal h3{margin:0 0 8px 0}
+    .modal .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+    @media (max-width:700px){ .modal .grid2{grid-template-columns:1fr;} }
+
+    .toast{
+      position: fixed; top: 18px; left: 18px; z-index: 60;
+      display:none; padding:10px 12px; border-radius:14px;
+      border:1px solid rgba(148,163,184,.16);
+      background:rgba(11,15,20,.6);
+      backdrop-filter: blur(10px);
+      color: rgba(229,231,235,.92);
+      box-shadow: 0 14px 40px rgba(0,0,0,.35);
+      font-size: 13px;
+    }
+
+    /* Quick add */
+    .fab{
+      position: fixed; right: 18px; bottom: 18px; z-index: 55;
+      width: 52px; height: 52px; border-radius: 999px;
+      display:flex; align-items:center; justify-content:center;
+      font-size: 22px; font-family: var(--mono);
+      background: rgba(96,165,250,.18);
+      border: 1px solid rgba(96,165,250,.45);
+      box-shadow: 0 18px 50px rgba(0,0,0,.35);
+      cursor:pointer;
+    }
+    .fab:hover{border-color: rgba(96,165,250,.75)}
+
+    /* Focus Mode */
+    body.focusMode .rightPanel,
+    body.focusMode #reportsCardReal,
+    body.focusMode #bgQuote{
+      display:none !important;
+    }
+    body.focusMode .grid{grid-template-columns: 1fr;}
+    .focusBox{
+      border:1px dashed rgba(96,165,250,.35);
+      border-radius: 16px;
+      padding: 12px;
+      background: rgba(11,15,20,.28);
+    }
+    .timerNum{font-family: var(--mono); font-size: 34px}
+
+    /* Background styles (applied to .bgFX) */
+    .bgFX.aurora{
+      background:
+        radial-gradient(900px 650px at 10% 20%, rgba(34,197,94,.35), transparent 60%),
+        radial-gradient(900px 650px at 80% 10%, rgba(96,165,250,.35), transparent 60%),
+        radial-gradient(900px 650px at 90% 70%, rgba(168,85,247,.25), transparent 55%),
+        radial-gradient(900px 650px at 20% 80%, rgba(245,158,11,.18), transparent 55%);
+      filter: saturate(1.2) contrast(1.05);
+    }
+    .bgFX.cyber{
+      background:
+        radial-gradient(900px 650px at 15% 20%, rgba(96,165,250,.25), transparent 60%),
+        radial-gradient(900px 650px at 80% 30%, rgba(34,197,94,.18), transparent 60%),
+        repeating-linear-gradient(90deg, rgba(96,165,250,.08), rgba(96,165,250,.08) 1px, transparent 1px, transparent 36px),
+        repeating-linear-gradient(0deg, rgba(34,197,94,.06), rgba(34,197,94,.06) 1px, transparent 1px, transparent 28px);
+      filter: saturate(1.25) contrast(1.08);
+    }
+    .bgFX.sunset{
+      background:
+        radial-gradient(900px 650px at 20% 15%, rgba(245,158,11,.30), transparent 60%),
+        radial-gradient(900px 650px at 85% 20%, rgba(239,68,68,.18), transparent 60%),
+        radial-gradient(900px 650px at 60% 85%, rgba(168,85,247,.18), transparent 60%);
+      filter: saturate(1.25);
+    }
+    .bgFX.ocean{
+      background:
+        radial-gradient(900px 650px at 20% 10%, rgba(14,165,233,.22), transparent 60%),
+        radial-gradient(900px 650px at 80% 15%, rgba(34,197,94,.14), transparent 60%),
+        radial-gradient(900px 650px at 60% 90%, rgba(96,165,250,.22), transparent 60%);
+      filter: saturate(1.15);
+    }
+    .bgFX.stars{
+      background:
+        radial-gradient(900px 650px at 30% 20%, rgba(96,165,250,.18), transparent 60%),
+        radial-gradient(900px 650px at 80% 15%, rgba(168,85,247,.12), transparent 60%),
+        radial-gradient(2px 2px at 10% 20%, rgba(255,255,255,.55), transparent 60%),
+        radial-gradient(2px 2px at 25% 70%, rgba(255,255,255,.45), transparent 60%),
+        radial-gradient(1.5px 1.5px at 60% 30%, rgba(255,255,255,.55), transparent 60%),
+        radial-gradient(1.5px 1.5px at 80% 80%, rgba(255,255,255,.45), transparent 60%),
+        radial-gradient(1.2px 1.2px at 45% 55%, rgba(255,255,255,.45), transparent 60%),
+        radial-gradient(1.2px 1.2px at 75% 40%, rgba(255,255,255,.35), transparent 60%);
+      filter: saturate(1.05);
+    }
+
+    @keyframes hueSpin { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+    @keyframes floaty {
+      0%{ transform: translate3d(0,0,0) scale(1); }
+      50%{ transform: translate3d(10px,-8px,0) scale(1.02); }
+      100%{ transform: translate3d(0,0,0) scale(1); }
+    }
+    .bgFX.animated{
+      animation: floaty 9s ease-in-out infinite;
+    }
+    .bgFX.animated.spin{
+      animation: floaty 9s ease-in-out infinite, hueSpin 22s linear infinite;
+    }
+  </style>
+</head>
+<body>
+  <div class="bgLayer" id="bgLayer"></div>
+  <div class="bgOverlay"></div>
+  <div class="bgFX aurora animated" id="bgFX"></div>
+  <div class="bgQuote" id="bgQuote">—<small id="bgQuoteSmall">—</small></div>
+  <div class="toast" id="toast">Saved ✅</div>
+  <div class="fab" id="fab">+</div>
+
+  <div class="wrap">
+    <div class="topbar">
+      <div class="left">
+        <div class="badge" id="todayBadge">—</div>
+        <div class="badge">Recovery: <b id="recoveryLabel">—</b></div>
+        <div class="badge">Next Prayer: <b id="nextPrayerLabel">—</b></div>
+        <div class="badge">Clean streak: <b id="cleanStreakLabel">—</b></div>
+        <div class="badge">Storage: <span id="storageState">local</span></div>
+      </div>
+      <div class="left">
+        <button class="pill" id="btnFocus">Focus (F)</button>
+        <button class="pill" id="btnCheckin">Check-in (C)</button>
+        <button class="pill" id="btnReview">Review (R)</button>
+        <button class="pill" id="btnSettings">Settings</button>
+        <button class="pill" id="btnNotify">Enable Notifications</button>
+        <button class="pill" id="btnReset">Reset Today</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- MAIN -->
+      <div class="card" id="mainCard">
+        <div class="row">
+          <div>
+            <h2>لوحة اليوم</h2>
+            <div class="sub" id="daySub">—</div>
+          </div>
+          <div class="status" id="statusPill">—</div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="split">
+          <div>
+            <div class="row">
+              <div class="kpi">
+                <div class="num" id="kpiScore">—</div>
+                <div class="small">نقاط اليوم</div>
+              </div>
+              <div class="kpi">
+                <div class="num" id="kpiPoints">—</div>
+                <div class="small">المجموع</div>
+              </div>
+            </div>
+            <div class="bar"><div id="scoreBar"></div></div>
+            <div class="small" id="kpiMeta">—</div>
+            <div class="small" id="sleepHint" style="margin-top:6px">—</div>
+            <div class="small" id="sleepBonusHint" style="margin-top:6px">—</div>
+          </div>
+
+          <div>
+            <div class="sub">أهم 3 أولويات</div>
+            <textarea id="top3" placeholder="اكتب 3 أولويات..."></textarea>
+            <div class="row">
+              <button id="saveTop3">Save</button>
+              <span class="small" id="top3State">Auto-save ON</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <!-- Focus Box -->
+        <div class="focusBox" id="focusBox" style="display:none">
+          <div class="row wrap">
+            <div>
+              <div class="sub">Focus Mode</div>
+              <div class="small">Space: Start/Stop • F: Exit</div>
+            </div>
+            <div class="seg" id="timerMode">
+              <button data-mode="25" class="active">25</button>
+              <button data-mode="50">50</button>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <div class="timerNum" id="timerNum">25:00</div>
+            <div class="inputs">
+              <button id="timerStart">Start</button>
+              <button id="timerReset" class="danger">Reset</button>
+            </div>
+          </div>
+          <div class="hr"></div>
+          <div class="sub">مهمة واحدة دلوقتي</div>
+          <input id="focusTask" placeholder="اكتب مهمة واحدة..." />
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <div>
+            <h2>رسالة تقوية</h2>
+            <div class="sub" id="faithType">—</div>
+          </div>
+          <button id="nextMessage">Next</button>
+        </div>
+        <div class="item" style="margin-top:8px">
+          <div id="faithContent" style="line-height:1.6">—</div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="row wrap">
+          <h2 style="margin:0">Time Budget</h2>
+          <span class="small">Planned vs Actual (اليوم)</span>
+        </div>
+        <div class="metrics" id="budgetGrid"></div>
+
+        <div class="hr"></div>
+
+        <div class="row wrap">
+          <h2 style="margin:0">تتبّع الوقت/الكمية</h2>
+          <span class="small">ساعات/دقائق/صفحات (اختياري)</span>
+        </div>
+        <div class="metrics" id="metricsGrid"></div>
+
+        <div class="hr"></div>
+
+        <div class="row wrap">
+          <h2 style="margin:0">Bad Habit Tracker</h2>
+          <span class="small" id="badHint">—</span>
+        </div>
+        <div class="metrics" id="badHabitGrid"></div>
+
+        <div class="hr"></div>
+
+        <div class="row wrap">
+          <h2 style="margin:0">الإنجازات</h2>
+          <span class="small">Milestones</span>
+        </div>
+        <div class="list" id="badgesList"></div>
+
+        <div class="hr"></div>
+
+        <div class="row wrap">
+          <h2 style="margin:0">Heatmap (آخر 14 يوم)</h2>
+          <span class="small">زي GitHub</span>
+        </div>
+        <div class="heat" id="heatmap"></div>
+
+        <div class="hr"></div>
+
+        <h2>العادات</h2>
+        <div class="small">زر “نية لله” يسجل نية صالحة للعادة ويظهر في التقارير.</div>
+        <div class="list" id="habitsList"></div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="card rightPanel" id="calendarCard">
+        <div class="row wrap">
+          <div>
+            <h2>Calendar</h2>
+            <div class="sub">قسم منفصل + فلتر + مهام متكررة أسبوعيًا</div>
+          </div>
+          <div class="inputs">
+            <button id="prevMonth">◀</button>
+            <div class="badge" id="monthLabel">—</div>
+            <button id="nextMonth">▶</button>
+          </div>
+        </div>
+
+        <div class="row wrap" style="margin-top:8px">
+          <div class="seg" id="calFilter">
+            <button data-filter="All" class="active">All</button>
+            <button data-filter="Work">Work</button>
+            <button data-filter="PersonalWorship">Personal + Worship</button>
+          </div>
+          <div class="small">Double click on a day to select it</div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="inputs">
+          <input id="taskTitle" placeholder="Task title" style="flex:1; min-width:220px" />
+          <select id="taskType">
+            <option value="Work">Work</option>
+            <option value="Personal">Personal</option>
+            <option value="Worship">Worship</option>
+          </select>
+          <input id="taskDate" type="date" />
+          <input id="taskTime" type="time" />
+          <select id="taskRepeat">
+            <option value="none">No repeat</option>
+            <option value="weekly">Repeat weekly</option>
+          </select>
+          <button id="addTask">Add</button>
+        </div>
+
+        <div class="small" style="margin-top:8px">
+          للمهام المتكررة: سيتم إنشاء مهام تلقائيًا للأيام القادمة (مع منع التكرار).
+        </div>
+
+        <div class="cal" id="calendar"></div>
+
+        <div class="hr"></div>
+
+        <div class="row">
+          <h2 style="margin:0">مهام اليوم المحدد</h2>
+          <span class="small" id="selectedDayLabel">—</span>
+        </div>
+        <div class="list" id="selectedTasks"></div>
+
+        <div class="hr"></div>
+        <div class="row wrap">
+          <button class="danger" id="wipeAll">Wipe ALL Data</button>
+          <span class="small">يمسح كل شيء من localStorage</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card rightPanel" id="reportsCardReal">
+      <div class="row">
+        <h2 style="margin:0">التقارير + Chart</h2>
+        <select id="reportMode">
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly (Sat → Fri)</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </div>
+
+      <div style="margin-top:10px">
+        <canvas id="chart" width="900" height="220"></canvas>
+        <div class="small" id="chartCaption" style="margin-top:6px">—</div>
+      </div>
+
+      <div class="item" style="margin-top:10px">
+        <div id="reportBox" style="line-height:1.7; width:100%"></div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="row wrap">
+        <h2 style="margin:0">Weekly Insights</h2>
+        <span class="small">تحليل ذكي للأسبوع (Sat→Fri)</span>
+      </div>
+      <div class="item" style="margin-top:10px">
+        <div id="insightsBox" style="line-height:1.7; width:100%"></div>
+      </div>
+
+      <div class="hr"></div>
+      <div class="row wrap">
+        <h2 style="margin:0">Quran Consistency</h2>
+        <span class="small" id="quranStats">—</span>
+      </div>
+      <div class="item" style="margin-top:10px">
+        <div id="quranBox" style="line-height:1.7; width:100%"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modalBack" id="modalSettingsBack">
+    <div class="modal">
+      <div class="row">
+        <h3 style="margin:0">Settings</h3>
+        <button id="closeSettings">Close</button>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="modal grid2">
+        <div class="item">
+          <div><b>Accent color</b><div class="small">غير اللون الأساسي</div></div>
+          <select id="optAccent">
+            <option value="#60a5fa">Blue</option>
+            <option value="#22c55e">Green</option>
+            <option value="#a855f7">Purple</option>
+            <option value="#f59e0b">Amber</option>
+            <option value="#ef4444">Red</option>
+            <option value="#14b8a6">Teal</option>
+          </select>
+        </div>
+
+        <div class="item">
+          <div><b>Background style</b><div class="small">خلفية “تشُد”</div></div>
+          <select id="optBgStyle">
+            <option value="aurora">Aurora</option>
+            <option value="cyber">Cyber Grid</option>
+            <option value="sunset">Sunset</option>
+            <option value="ocean">Deep Ocean</option>
+            <option value="stars">Stars</option>
+          </select>
+        </div>
+
+        <div class="item">
+          <div><b>Animated background</b><div class="small">حركة خفيفة</div></div>
+          <input type="checkbox" id="optBgAnim" />
+        </div>
+
+        <div class="item">
+          <div><b>Hue spin</b><div class="small">تغيير ألوان تدريجي</div></div>
+          <input type="checkbox" id="optHueSpin" />
+        </div>
+
+        <div class="item">
+          <div><b>Background intensity</b><div class="small">شدة الخلفية</div></div>
+          <input type="number" id="optIntensity" min="0" max="1" step="0.05" />
+        </div>
+
+        <div class="item">
+          <div><b>Prayer Mode</b><div class="small">تنبيهات + عداد الصلاة القادمة</div></div>
+          <input type="checkbox" id="optPrayerOn" />
+        </div>
+
+        <div class="item" style="grid-column:1/-1">
+          <div style="width:100%">
+            <b>Prayer times (manual)</b>
+            <div class="small">اكتب مواعيد الصلاة (HH:MM). ممكن تغيرها يوميًا لو حبيت.</div>
+            <div class="inputs" style="margin-top:8px">
+              <input id="ptFajr" placeholder="Fajr 05:00" />
+              <input id="ptDhuhr" placeholder="Dhuhr 12:00" />
+              <input id="ptAsr" placeholder="Asr 15:30" />
+              <input id="ptMaghrib" placeholder="Maghrib 17:30" />
+              <input id="ptIsha" placeholder="Isha 19:00" />
+              <button id="ptSave">Save</button>
+              <button id="ptTest">Test Notify</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="item">
+          <div><b>Daily background quote</b><div class="small">جملة تشجيع</div></div>
+          <input type="checkbox" id="optBgQuote" />
+        </div>
+
+        <div class="item">
+          <div><b>Bad habit settings</b><div class="small">اسم + Triggers (امتناع تام)</div></div>
+          <div style="display:flex; gap:8px; width:100%; flex-wrap:wrap">
+            <input id="optBadName" placeholder="العادة السيئة" style="flex:1; min-width:180px" />
+            <input id="optBadTriggers" placeholder="Triggers مفصولة بفواصل" style="flex:2; min-width:260px" />
+          </div>
+        </div>
+
+        <div class="item">
+          <div><b>Export / Import</b><div class="small">نسخة احتياطية واسترجاع</div></div>
+          <div style="display:flex; gap:8px">
+            <button id="btnExport">Export</button>
+            <button id="btnImport">Import</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+      <div class="small">Import بيستقبل JSON من Export.</div>
+      <textarea id="ioBox" placeholder="Paste JSON here (for Import)"></textarea>
+    </div>
+  </div>
+
+  <!-- CHECKIN MODAL -->
+  <div class="modalBack" id="modalCheckinBack">
+    <div class="modal">
+      <div class="row">
+        <h3 style="margin:0">Morning Check-in</h3>
+        <button id="closeCheckin">Close</button>
+      </div>
+      <div class="hr"></div>
+
+      <div class="grid2">
+        <div class="item">
+          <div><b>Sleep quality (1–5)</b><div class="small">جودة النوم</div></div>
+          <input type="number" id="ciSleepQuality" min="1" max="5" step="1" />
+        </div>
+
+        <div class="item">
+          <div><b>Energy</b><div class="small">مستوى الطاقة</div></div>
+          <select id="ciEnergy">
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+          </select>
+        </div>
+
+        <div class="item">
+          <div><b>Mood</b><div class="small">المزاج</div></div>
+          <select id="ciMood">
+            <option value="🙂">🙂</option>
+            <option value="😐">😐</option>
+            <option value="😞">😞</option>
+          </select>
+        </div>
+
+        <div class="item">
+          <div><b>Intention</b><div class="small">نية اليوم</div></div>
+          <input id="ciIntention" placeholder="نية اليوم..." />
+        </div>
+      </div>
+
+      <div class="hr"></div>
+      <div class="row">
+        <button id="saveCheckin">Save</button>
+        <span class="small">Auto-save on change</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- REVIEW MODAL -->
+  <div class="modalBack" id="modalReviewBack">
+    <div class="modal">
+      <div class="row">
+        <h3 style="margin:0">Evening Review</h3>
+        <button id="closeReview">Close</button>
+      </div>
+      <div class="hr"></div>
+
+      <div class="sub">✔️ What went well?</div>
+      <textarea id="rvGood" placeholder="اكتب اللي كان كويس..."></textarea>
+
+      <div class="sub" style="margin-top:10px">❌ What blocked me?</div>
+      <textarea id="rvBlocked" placeholder="اكتب اللي عطّلك..."></textarea>
+
+      <div class="sub" style="margin-top:10px">🔁 One thing to improve tomorrow</div>
+      <textarea id="rvImprove" placeholder="حاجة واحدة تتغير بكرة..."></textarea>
+
+      <div class="hr"></div>
+      <div class="row">
+        <button id="saveReview">Save</button>
+        <span class="small">Auto-save on change</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK ADD MODAL -->
+  <div class="modalBack" id="modalQuickBack">
+    <div class="modal">
+      <div class="row">
+        <h3 style="margin:0">Quick Add</h3>
+        <button id="closeQuick">Close</button>
+      </div>
+      <div class="hr"></div>
+
+      <div class="sub">Add task سريع</div>
+      <div class="inputs">
+        <input id="qaTitle" placeholder="Task title" style="flex:1" />
+        <select id="qaType">
+          <option value="Work">Work</option>
+          <option value="Personal">Personal</option>
+          <option value="Worship">Worship</option>
+        </select>
+        <input id="qaTime" type="time" />
+        <select id="qaRepeat">
+          <option value="none">No repeat</option>
+          <option value="weekly">Repeat weekly</option>
+        </select>
+        <button id="qaAdd">Add</button>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="sub">Toggle habit سريع</div>
+      <div class="inputs">
+        <select id="qaHabit"></select>
+        <button id="qaToggle">Toggle</button>
+        <button id="qaPrayerMark">Mark prayer ✅</button>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="sub">Bad habit quick log</div>
+      <div class="inputs">
+        <button id="qaBadPlus" class="danger">Log bad habit (+1)</button>
+        <button id="qaBadClean">Clean today (set 0)</button>
+      </div>
+
+      <div class="small" style="margin-top:8px">زر Mark prayer يسجل الصلاة (habit) بسرعة.</div>
+    </div>
+  </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const STORAGE_KEY = "life_dashboard_v7_full";
+  const TZ = "Asia/Riyadh"; // Jeddah time
+  const clamp = (n,a,b)=>Math.max(a,Math.min(b,n));
+
+  // ===== Time helpers (TZ-safe ISO date)
+  const isoInTZ = (date)=>{
+    try{
+      return new Intl.DateTimeFormat("en-CA",{
+        timeZone: TZ,
+        year:"numeric", month:"2-digit", day:"2-digit"
+      }).format(date);
+    }catch(e){
+      const d=new Date(date);
+      d.setHours(0,0,0,0);
+      return d.toISOString().slice(0,10);
+    }
+  };
+  const todayISO = ()=> isoInTZ(new Date());
+  const toISODate = (d)=> isoInTZ(new Date(d));
+  const parseISODate=(s)=>{ const d=new Date(String(s).slice(0,10)+"T00:00:00"); d.setHours(0,0,0,0); return d; };
+  const fmtArabicDate=(d)=>{ try{ return new Intl.DateTimeFormat("ar-SA",{timeZone:TZ, weekday:"long",year:"numeric",month:"long",day:"numeric"}).format(d); }catch(e){ return d.toDateString(); } };
+  const uid=()=>Math.random().toString(16).slice(2)+"-"+Date.now().toString(16);
+  const getNow = ()=> new Date(); // used for countdowns; display date uses TZ via isoInTZ/Intl
+
+  const defaultHabits = [
+    { id:"prayer",  name:"الصلاة",           category:"Worship", points:3 },
+    { id:"sunnah",  name:"السنن",            category:"Worship", points:1 },
+    { id:"adhkar",  name:"الأذكار",          category:"Worship", points:1 },
+    { id:"quran",   name:"قراءة القرآن",     category:"Worship", points:2 },
+    { id:"work",    name:"الشغل اتنجز",      category:"Work",    points:3 },
+    { id:"study",   name:"المذاكرة",         category:"Study",   points:2 },
+    { id:"english", name:"تعلم الإنجليزي",   category:"Study",   points:2 },
+    { id:"course",  name:"كورسات",           category:"Study",   points:1 },
+    { id:"gym",     name:"الجيم",            category:"Health",  points:2 },
+    { id:"sleep",   name:"النوم (7+ ساعات)", category:"Health",  points:2 },
+    { id:"wife",    name:"كلمت مراتي",       category:"Family",  points:2 },
+  ];
+
+  const baseMessages = [
+    { type:"Verse",      text:"﴿إِنَّ اللَّهَ مَعَ الصَّابِرِينَ﴾" },
+    { type:"Hadith",     text:"أحب الأعمال إلى الله أدومها وإن قل." },
+    { type:"Reflection", text:"خطوة صغيرة كل يوم تبني ثباتًا كبيرًا." },
+    { type:"Dua",        text:"اللهم أعنّي على ذكرك وشكرك وحسن عبادتك." },
+    { type:"Reflection", text:"نظّم وقتك… وستشكر نفسك بعد شهر." },
+    { type:"Dua",        text:"اللهم بارك لي في وقتي وأصلح لي شأني." },
+  ];
+
+  const adaptiveMessages = {
+    high: [
+      { type:"Reflection", text:"ما شاء الله—استمر، وخلي الشكر عادة." },
+      { type:"Dua", text:"اللهم لك الحمد كما ينبغي لجلال وجهك." },
+    ],
+    mid: [
+      { type:"Reflection", text:"أداء كويس… ركّز على عادة واحدة تزودها." },
+      { type:"Reflection", text:"الثبات أهم من السرعة. كمل." },
+    ],
+    low: [
+      { type:"Reflection", text:"ولا يهم… ابدأ من نقطة صغيرة دلوقتي." },
+      { type:"Reflection", text:"الرجوع خير من الانقطاع. خطوة واحدة تكفي." },
+      { type:"Dua", text:"اللهم ارزقني همّة صالحة وثباتًا." },
+    ]
+  };
+
+  const bgQuotes = [
+    { t:"ابدأ اليوم بخطوة صغيرة… ربنا يبارك في الاستمرار.", s:"Consistency > Motivation" },
+    { t:"الليلة نام بدري… بكرة تبدأ أقوى.", s:"Rest is part of progress" },
+    { t:"ورد قرآن ولو صفحة… يفتح لك أبواب.", s:"Small daily wins" },
+    { t:"مش لازم تكون مثالي… بس خليك ثابت.", s:"Steady beats perfect" },
+    { t:"كل يوم فرصة جديدة… توكل على الله.", s:"Trust + effort" },
+    { t:"اصنع عادة… تعيش معاك سنين.", s:"Habits build futures" },
+  ];
+
+  const metricDefs = [
+    { key:"sleepHours",     label:"ساعات النوم",        unit:"hours", step:"0.5", min:0, max:24 },
+    { key:"gymMinutes",     label:"وقت الجيم",          unit:"min",   step:"5",   min:0, max:600 },
+    { key:"studyMinutes",   label:"وقت المذاكرة",       unit:"min",   step:"5",   min:0, max:1000 },
+    { key:"englishMinutes", label:"وقت الإنجليزي",      unit:"min",   step:"5",   min:0, max:600 },
+    { key:"courseMinutes",  label:"وقت الكورسات",       unit:"min",   step:"5",   min:0, max:600 },
+    { key:"quranPages",     label:"صفحات القرآن",       unit:"pages", step:"1",   min:0, max:200 },
+    { key:"workHours",      label:"ساعات الشغل",        unit:"hours", step:"0.5", min:0, max:16 }
+  ];
+
+  const budgetDefs = [
+    { key:"workPlanned",  label:"Work planned (h)",  unit:"hours", step:"0.5", min:0, max:16, actualFrom:"workHours", actualScale:1 },
+    { key:"studyPlanned", label:"Study planned (m)", unit:"min",   step:"10",  min:0, max:600, actualFrom:"studyMinutes", actualScale:1 },
+    { key:"quranPlanned", label:"Quran planned (p)", unit:"pages", step:"1",   min:0, max:50,  actualFrom:"quranPages", actualScale:1 },
+  ];
+
+  function loadState(){
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw){
+      const init = {
+        habits:[...defaultHabits],
+        messages:[...baseMessages],
+        ui:{ messageIndex:0, calendarFilter:"All", focusMode:false },
+        settings:{
+          accent:"#60a5fa",
+          bgStyle:"aurora",
+          bgAnim:true,
+          hueSpin:false,
+          bgIntensity:0.28,
+          bgQuote:true,
+          prayerOn:false,
+          prayerTimes:{ fajr:"05:00", dhuhr:"12:00", asr:"15:30", maghrib:"17:30", isha:"19:00" }
+        },
+        badHabit:{
+          name:"العادة السيئة",
+          goal:"avoid",       // avoid = total abstinence
+          dailyLimit:0,
+          triggers:["ملل","توتر","وحدة","سوشيال","تعب","آخر"],
+        },
+        timer:{ mode:25, running:false, remainingSec:25*60, focusTask:"" },
+        days:{},
+        tasks:[],
+        recurring:[]
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
+      return init;
+    }
+    try { return JSON.parse(raw); } catch(e){
+      localStorage.removeItem(STORAGE_KEY);
+      return loadState();
+    }
+  }
+
+  function healState(s){
+    if(!Array.isArray(s.habits) || s.habits.length===0) s.habits=[...defaultHabits];
+    if(!Array.isArray(s.messages) || s.messages.length===0) s.messages=[...baseMessages];
+    if(!s.ui) s.ui={ messageIndex:0, calendarFilter:"All", focusMode:false };
+    if(typeof s.ui.focusMode!=="boolean") s.ui.focusMode=false;
+
+    if(!s.settings) s.settings={};
+    if(!s.settings.accent) s.settings.accent="#60a5fa";
+    if(!s.settings.bgStyle) s.settings.bgStyle="aurora";
+    if(typeof s.settings.bgAnim!=="boolean") s.settings.bgAnim=true;
+    if(typeof s.settings.hueSpin!=="boolean") s.settings.hueSpin=false;
+    if(typeof s.settings.bgIntensity!=="number") s.settings.bgIntensity=0.28;
+    if(typeof s.settings.bgQuote!=="boolean") s.settings.bgQuote=true;
+    if(typeof s.settings.prayerOn!=="boolean") s.settings.prayerOn=false;
+    if(!s.settings.prayerTimes) s.settings.prayerTimes={ fajr:"05:00", dhuhr:"12:00", asr:"15:30", maghrib:"17:30", isha:"19:00" };
+
+    if(!s.badHabit) s.badHabit={ name:"العادة السيئة", goal:"avoid", dailyLimit:0, triggers:["آخر"] };
+    if(!Array.isArray(s.badHabit.triggers) || s.badHabit.triggers.length===0) s.badHabit.triggers=["آخر"];
+    if(s.badHabit.goal!=="avoid" && s.badHabit.goal!=="reduce") s.badHabit.goal="avoid";
+    s.badHabit.dailyLimit = Number(s.badHabit.dailyLimit||0);
+
+    if(!s.timer) s.timer={ mode:25, running:false, remainingSec:25*60, focusTask:"" };
+    if(!s.days) s.days={};
+    if(!Array.isArray(s.tasks)) s.tasks=[];
+    if(!Array.isArray(s.recurring)) s.recurring=[];
+    return s;
+  }
+
+  function saveState(s){ localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+
+  function ensureDay(s, iso){
+    if(!s.days[iso]){
+      const habitDone={}; const habitIntent={};
+      s.habits.forEach(h=>{ habitDone[h.id]=false; habitIntent[h.id]=false; });
+      const metrics={}; metricDefs.forEach(m=>metrics[m.key]=0);
+      const budget={}; budgetDefs.forEach(b=>budget[b.key]=0);
+
+      s.days[iso]={
+        top3:"",
+        habitDone, habitIntent,
+        metrics, budget,
+        bad:{ count:0, urge:3, trigger:"", note:"" },
+        checkin:{ sleepQuality:3, energy:"Medium", mood:"🙂", intention:"" },
+        review:{ good:"", blocked:"", improve:"" },
+        createdAt:new Date().toISOString()
+      };
+    } else {
+      const d=s.days[iso];
+      if(!d.habitDone) d.habitDone={};
+      if(!d.habitIntent) d.habitIntent={};
+      s.habits.forEach(h=>{
+        if(!(h.id in d.habitDone)) d.habitDone[h.id]=false;
+        if(!(h.id in d.habitIntent)) d.habitIntent[h.id]=false;
+      });
+      if(!d.metrics) d.metrics={};
+      metricDefs.forEach(m=>{ if(!(m.key in d.metrics)) d.metrics[m.key]=0; });
+      if(!d.budget) d.budget={};
+      budgetDefs.forEach(b=>{ if(!(b.key in d.budget)) d.budget[b.key]=0; });
+      if(typeof d.top3!=="string") d.top3="";
+      if(!d.bad) d.bad={ count:0, urge:3, trigger:"", note:"" };
+      if(!d.checkin) d.checkin={ sleepQuality:3, energy:"Medium", mood:"🙂", intention:"" };
+      if(!d.review) d.review={ good:"", blocked:"", improve:"" };
+    }
+  }
+
+  function getHashIndex(str){
+    let h=0;
+    for(let i=0;i<str.length;i++) h = (h*31 + str.charCodeAt(i)) >>> 0;
+    return h>>>0;
+  }
+
+  function applyTheme(s){
+    document.documentElement.style.setProperty("--accent", s.settings.accent);
+    document.documentElement.style.setProperty("--bgIntensity", String(clamp(s.settings.bgIntensity,0,1)));
+    const fx=document.getElementById("bgFX");
+    fx.className = "bgFX " + (s.settings.bgStyle||"aurora");
+    if(s.settings.bgAnim) fx.classList.add("animated");
+    if(s.settings.hueSpin) fx.classList.add("spin");
+  }
+
+  function applyBackgroundQuote(s, iso){
+    const quoteBox=document.getElementById("bgQuote");
+    const quoteSmall=document.getElementById("bgQuoteSmall");
+
+    if(s.settings.bgQuote && !s.ui.focusMode){
+      const q = bgQuotes[getHashIndex(iso) % bgQuotes.length];
+      quoteBox.style.display="block";
+      quoteBox.childNodes[0].textContent=q.t;
+      quoteSmall.textContent=q.s;
+    } else {
+      quoteBox.style.display="none";
+    }
+  }
+
+  // Prayer
+  function parseHHMM(hhmm){
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm||"").trim());
+    if(!m) return null;
+    const hh = clamp(Number(m[1]),0,23);
+    const mm = clamp(Number(m[2]),0,59);
+    return { hh, mm };
+  }
+  function buildPrayerSchedule(s, dateISO){
+    const pt=s.settings.prayerTimes||{};
+    const keys = [
+      { k:"fajr", name:"Fajr" },
+      { k:"dhuhr", name:"Dhuhr" },
+      { k:"asr", name:"Asr" },
+      { k:"maghrib", name:"Maghrib" },
+      { k:"isha", name:"Isha" },
+    ];
+    const base = parseISODate(dateISO);
+    const out=[];
+    keys.forEach(x=>{
+      const p=parseHHMM(pt[x.k]);
+      if(!p) return;
+      const dt=new Date(base);
+      dt.setHours(p.hh,p.mm,0,0);
+      out.push({ key:x.k, name:x.name, time:dt, hhmm: String(pt[x.k]) });
+    });
+    out.sort((a,b)=>a.time-b.time);
+    return out;
+  }
+  function getNextPrayerInfo(s){
+    if(!s.settings.prayerOn) return null;
+    const now=getNow();
+    const iso=toISODate(now);
+    const list=buildPrayerSchedule(s, iso);
+    if(!list.length) return null;
+
+    for(const p of list){
+      if(p.time > now){
+        return { ...p, inMs: p.time - now, dateISO: iso };
+      }
+    }
+    const t=new Date(now); t.setDate(now.getDate()+1);
+    const iso2=toISODate(t);
+    const list2=buildPrayerSchedule(s, iso2);
+    if(!list2.length) return null;
+    const p=list2[0];
+    return { ...p, inMs: p.time - now, dateISO: iso2 };
+  }
+
+  // Notifications scheduler
+  const notifyHandles = { timers:[] };
+  function clearPrayerTimers(){
+    notifyHandles.timers.forEach(id=>clearTimeout(id));
+    notifyHandles.timers=[];
+  }
+  function schedulePrayerNotifications(s){
+    clearPrayerTimers();
+    if(!s.settings.prayerOn) return;
+    if(!("Notification" in window)) return;
+
+    const now=getNow();
+    const iso=toISODate(now);
+    const list=buildPrayerSchedule(s, iso);
+
+    list.forEach(p=>{
+      const delay = p.time - now;
+      if(delay <= 0) return;
+      const id = setTimeout(()=>{
+        try{
+          if(Notification.permission==="granted"){
+            new Notification("Prayer reminder", { body: `${p.name} • ${p.hhmm}` });
+          }
+        }catch(e){}
+      }, delay);
+      notifyHandles.timers.push(id);
+    });
+
+    const midnight=new Date(now);
+    midnight.setDate(now.getDate()+1);
+    midnight.setHours(0,0,5,0);
+    const id2=setTimeout(()=>schedulePrayerNotifications(s), midnight-now);
+    notifyHandles.timers.push(id2);
+  }
+
+  // Sleep intelligence
+  function applyAutoRules(s, iso){
+    ensureDay(s, iso);
+    const d=s.days[iso];
+    const mx=d.metrics;
+    const sleepHours = Number(mx.sleepHours||0);
+
+    d.habitDone.sleep = sleepHours >= 7;
+
+    let bonus=0, penalty=0;
+    if(sleepHours >= 8) bonus = 1;
+    if(sleepHours > 0 && sleepHours < 6) penalty = 1;
+
+    return { sleepHours, bonus, penalty };
+  }
+
+  function computeDayStats(s, iso){
+    const mod = applyAutoRules(s, iso);
+    const d=s.days[iso];
+    const doneMap=d.habitDone;
+
+    let points=0, maxPoints=0, doneCount=0;
+    s.habits.forEach(h=>{
+      maxPoints += (h.points||0);
+      if(doneMap[h.id]){ doneCount++; points += (h.points||0); }
+    });
+
+    points += mod.bonus;
+    points -= mod.penalty;
+    points = clamp(points, 0, maxPoints + 1);
+
+    const pointsPercent = maxPoints ? Math.round(100*points/maxPoints) : 0;
+    const percent = s.habits.length ? Math.round(100*doneCount/s.habits.length) : 0;
+
+    let status="Good";
+    if(pointsPercent>=80) status="Great";
+    else if(pointsPercent<50) status="Needs Work";
+
+    return { points, maxPoints, pointsPercent, percent, doneCount, totalHabits:s.habits.length, status, mod };
+  }
+
+  function computeRecovery(s, iso){
+    ensureDay(s, iso);
+    const d=s.days[iso];
+    const sleep=Number(d.metrics.sleepHours||0);
+    const mood=d.checkin?.mood || "🙂";
+    const energy=d.checkin?.energy || "Medium";
+    const y=parseISODate(iso); y.setDate(y.getDate()-1);
+    const yISO=toISODate(y);
+    ensureDay(s, yISO);
+    const gymY = Number(s.days[yISO].metrics.gymMinutes||0) > 0;
+
+    let score=0;
+    if(sleep>=8) score+=2; else if(sleep>=7) score+=1; else if(sleep>0 && sleep<6) score-=2;
+    if(energy==="High") score+=2; else if(energy==="Medium") score+=1; else score-=1;
+    if(mood==="🙂") score+=1; else if(mood==="😞") score-=1;
+    if(gymY) score-=1;
+
+    if(score>=3) return "Ready";
+    if(score>=1) return "Medium";
+    return "Rest";
+  }
+
+  // Bad habit: clean streak (count==0)
+  function computeCleanStreak(s, anchorISO){
+    const anchor=parseISODate(anchorISO);
+    let st=0;
+    for(let d=new Date(anchor); ; d.setDate(d.getDate()-1)){
+      const iso=toISODate(d);
+      ensureDay(s, iso);
+      const c=Number(s.days[iso].bad?.count||0);
+      if(c===0) st++; else break;
+      if(st>365) break;
+    }
+    return st;
+  }
+
+  // Quran consistency
+  function computeQuranConsistency(s, anchorISO){
+    const anchor=parseISODate(anchorISO);
+    const year=anchor.getFullYear();
+    const start=new Date(year,0,1);
+    const end=new Date(year+1,0,1);
+
+    let streak=0, longest=0, avg=0, daysWith=0, totalPages=0;
+
+    for(let d=new Date(anchor); ; d.setDate(d.getDate()-1)){
+      const iso=toISODate(d);
+      ensureDay(s, iso);
+      const pages=Number(s.days[iso].metrics.quranPages||0);
+      if(pages>0) streak++; else break;
+      if(d.getFullYear()<year) break;
+      if(streak>180) break;
+    }
+
+    let cur=0;
+    for(let d=new Date(start); d<end; d.setDate(d.getDate()+1)){
+      const iso=toISODate(d);
+      ensureDay(s, iso);
+      const pages=Number(s.days[iso].metrics.quranPages||0);
+      if(pages>0){
+        cur++; daysWith++; totalPages += pages;
+        if(cur>longest) longest=cur;
+      } else cur=0;
+    }
+    avg = daysWith ? (totalPages/daysWith) : 0;
+
+    return { streak, longest, daysWith, totalPages, avgPages: avg };
+  }
+
+  // Achievements
+  function buildBadges(s, anchorISO){
+    const anchor=parseISODate(anchorISO);
+
+    function countInDays(checkFn, days){
+      let c=0;
+      for(let i=0;i<days;i++){
+        const d=new Date(anchor); d.setDate(anchor.getDate()-i);
+        const iso=toISODate(d);
+        ensureDay(s, iso);
+        if(checkFn(s.days[iso])) c++;
+      }
+      return c;
+    }
+
+    const prayerStreak = (() => {
+      let st=0;
+      for(let d=new Date(anchor); ; d.setDate(d.getDate()-1)){
+        const iso=toISODate(d);
+        ensureDay(s, iso);
+        if(s.days[iso].habitDone.prayer) st++; else break;
+        if(st>200) break;
+      }
+      return st;
+    })();
+
+    const gymCount30 = countInDays(day => Number(day.metrics.gymMinutes||0) > 0, 30);
+    const quranPages30 = (() => {
+      let sum=0;
+      for(let i=0;i<30;i++){
+        const d=new Date(anchor); d.setDate(anchor.getDate()-i);
+        const iso=toISODate(d);
+        ensureDay(s, iso);
+        sum += Number(s.days[iso].metrics.quranPages||0);
+      }
+      return sum;
+    })();
+
+    const intentCount7 = countInDays(day => Object.values(day.habitIntent||{}).some(Boolean), 7);
+    const cleanStreak = computeCleanStreak(s, anchorISO);
+
+    const badges=[];
+    if(prayerStreak>=7) badges.push({ title:"سلسلة الصلاة 7 أيام", desc:`Streak: ${prayerStreak} days` });
+    if(prayerStreak>=30) badges.push({ title:"سلسلة الصلاة 30 يوم", desc:`Streak: ${prayerStreak} days` });
+    if(gymCount30>=10) badges.push({ title:"10 حصص جيم", desc:`آخر 30 يوم: ${gymCount30}` });
+    if(quranPages30>=30) badges.push({ title:"30 صفحة قرآن", desc:`آخر 30 يوم: ${quranPages30}` });
+    if(quranPages30>=100) badges.push({ title:"100 صفحة قرآن", desc:`آخر 30 يوم: ${quranPages30}` });
+    if(intentCount7>=5) badges.push({ title:"نية صالحة (5 أيام)", desc:`أيام فيها نية خلال 7: ${intentCount7}` });
+    if(cleanStreak>=3) badges.push({ title:"أيام نظيفة", desc:`Clean streak: ${cleanStreak} days` });
+
+    if(!badges.length) badges.push({ title:"ابدأ بأول Badge", desc:"ابدأ بسلسلة بسيطة… 7 أيام صلاة أو 10 دقائق مذاكرة يوميًا." });
+    return badges;
+  }
+
+  // Weekly (Sat->Fri) window
+  function getWeekStartISO(anchorISO){
+    const anchor=parseISODate(anchorISO);
+    const day=anchor.getDay(); // 0 Sun..6 Sat
+    const weekStartIndex=6; // Sat
+    const offset=(day-weekStartIndex+7)%7;
+    const start=new Date(anchor); start.setDate(anchor.getDate()-offset);
+    return toISODate(start);
+  }
+  function computeWeeklyInsights(s, anchorISO){
+    const startISO=getWeekStartISO(anchorISO);
+    const start=parseISODate(startISO);
+
+    const days=[];
+    for(let i=0;i<7;i++){
+      const d=new Date(start); d.setDate(start.getDate()+i);
+      const iso=toISODate(d);
+      ensureDay(s, iso);
+      days.push(iso);
+    }
+
+    const stats=days.map(iso=>{
+      const d=s.days[iso];
+      const st=computeDayStats(s, iso);
+      const sleep=Number(d.metrics.sleepHours||0);
+      const energy=d.checkin?.energy || "Medium";
+      const mood=d.checkin?.mood || "🙂";
+      const blocked=(d.review?.blocked||"").trim();
+      const intentAny=Object.values(d.habitIntent||{}).some(Boolean);
+      return { iso, points: st.pointsPercent, sleep, energy, mood, blocked, intentAny };
+    });
+
+    const avg=(arr)=>arr.length? (arr.reduce((a,b)=>a+b,0)/arr.length):0;
+    const avgPoints = Math.round(avg(stats.map(x=>x.points)));
+    const avgSleep = avg(stats.map(x=>x.sleep)).toFixed(1);
+
+    const lowSleepDays = stats.filter(x=>x.sleep>0 && x.sleep<6).length;
+    const goodSleepDays = stats.filter(x=>x.sleep>=7).length;
+    const highDays = stats.filter(x=>x.points>=80).length;
+    const lowDays = stats.filter(x=>x.points<50).length;
+
+    const energyCount = { Low:0, Medium:0, High:0 };
+    stats.forEach(x=>{ energyCount[x.energy]=(energyCount[x.energy]||0)+1; });
+    const topEnergy = Object.entries(energyCount).sort((a,b)=>b[1]-a[1])[0]?.[0] || "Medium";
+
+    const moodCount = { "🙂":0, "😐":0, "😞":0 };
+    stats.forEach(x=>{ moodCount[x.mood]=(moodCount[x.mood]||0)+1; });
+    const topMood = Object.entries(moodCount).sort((a,b)=>b[1]-a[1])[0]?.[0] || "🙂";
+
+    const blockedText = stats.map(x=>x.blocked).filter(Boolean).join(" | ");
+    const blockedTop = (() => {
+      const words = blockedText
+        .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g," ")
+        .split(/\s+/).filter(w=>w.length>=3);
+      const stop = new Set(["this","that","with","from","into","على","من","الى","إلى","في","عن","كان","بس","لكن","لأن","لان","شغل","شغلنا","اليوم"]);
+      const freq={};
+      words.forEach(w=>{
+        const key=w.toLowerCase();
+        if(stop.has(key)) return;
+        freq[key]=(freq[key]||0)+1;
+      });
+      return Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
+    })();
+
+    const intentDays = stats.filter(x=>x.intentAny).length;
+
+    // Bad habit weekly stats
+    let badTotal=0;
+    const trigFreq={};
+    let urgeSum=0, urgeCnt=0;
+
+    days.forEach(iso=>{
+      ensureDay(s, iso);
+      const b=s.days[iso].bad || {count:0, urge:3, trigger:""};
+      badTotal += Number(b.count||0);
+      const t=(b.trigger||"").trim();
+      if(t) trigFreq[t]=(trigFreq[t]||0)+1;
+      if(Number.isFinite(Number(b.urge))){ urgeSum += Number(b.urge||0); urgeCnt++; }
+    });
+
+    const topTrig = Object.entries(trigFreq).sort((a,b)=>b[1]-a[1])[0]?.[0] || "—";
+    const avgUrge = urgeCnt ? (urgeSum/urgeCnt).toFixed(1) : "—";
+    const cleanStreak = computeCleanStreak(s, anchorISO);
+
+    const lines=[];
+    lines.push(`• متوسط نقاط الأسبوع: <b>${avgPoints}%</b>`);
+    lines.push(`• متوسط النوم: <b>${avgSleep}</b> ساعة • أيام نوم ضعيف (<6): <b>${lowSleepDays}</b> • أيام نوم جيد (≥7): <b>${goodSleepDays}</b>`);
+    lines.push(`• أيام قوية (≥80%): <b>${highDays}</b> • أيام ضعيفة (<50%): <b>${lowDays}</b>`);
+    lines.push(`• الطاقة الأكثر تكرارًا: <b>${topEnergy}</b> • المزاج الأكثر تكرارًا: <b>${topMood}</b>`);
+    lines.push(`• أيام فيها نية صالحة: <b>${intentDays}</b>/7`);
+
+    // Inference
+    if(lowSleepDays>=2 && avgPoints<60) lines.push(`• <b>استنتاج:</b> قلة النوم غالبًا بتسحب النقاط… جرّب تثبيت وقت نوم لمدة 3 أيام.`);
+    if(highDays>=3 && goodSleepDays>=3) lines.push(`• <b>استنتاج:</b> واضح إن النوم الجيد مرتبط بأيامك القوية—حافظ عليه.`);
+    if(blockedTop.length) lines.push(`• كلمات متكررة في “العوائق”: <b>${blockedTop.join(" • ")}</b>`);
+
+    // Bad habit summary (abstinence)
+    lines.push(`• العادة السيئة (امتناع): مجموع الأسبوع <b>${badTotal}</b> • Avg urge: <b>${avgUrge}</b> • Top trigger: <b>${topTrig}</b> • Clean streak: <b>${cleanStreak}</b>`);
+
+    return { startISO, endISO: days[6], lines };
+  }
+
+  // Recurring tasks
+  function dayOfWeekISO(iso){
+    return parseISODate(iso).getDay(); // 0..6
+  }
+  function ensureRecurringGenerated(s){
+    const now=getNow();
+    const startISO=toISODate(now);
+    const start=parseISODate(startISO);
+
+    const existingKey = new Set(
+      s.tasks.map(t => `${t.title}|${t.type}|${t.dateISO}|${t.time||""}|${t.sourceId||""}`)
+    );
+
+    for(let i=0;i<35;i++){
+      const d=new Date(start); d.setDate(start.getDate()+i);
+      const iso=toISODate(d);
+      const dow=d.getDay();
+
+      s.recurring.forEach(r=>{
+        if(r.repeat!=="weekly") return;
+        if(r.dow !== dow) return;
+        const key = `${r.title}|${r.type}|${iso}|${r.time||""}|${r.id}`;
+        if(existingKey.has(key)) return;
+        s.tasks.push({
+          id: uid(),
+          title: r.title,
+          type: r.type,
+          dateISO: iso,
+          time: r.time || "",
+          done:false,
+          sourceId: r.id
+        });
+        existingKey.add(key);
+      });
+    }
+  }
+
+  // ===== Chart
+  function drawLineChart(canvas, labels, values){
+    const ctx=canvas.getContext("2d");
+    const w=canvas.width,h=canvas.height;
+    ctx.clearRect(0,0,w,h);
+
+    const padL=48,padR=14,padT=16,padB=34;
+    const gw=w-padL-padR, gh=h-padT-padB;
+
+    ctx.strokeStyle="rgba(148,163,184,.12)";
+    for(let i=0;i<=4;i++){
+      const y=padT+(gh*i/4);
+      ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+gw,y); ctx.stroke();
+    }
+
+    const yToPx=(v)=> padT + gh*(1-(v/100));
+    ctx.fillStyle="rgba(148,163,184,.75)";
+    ctx.font="12px " + getComputedStyle(document.body).fontFamily;
+    [0,25,50,75,100].forEach(v=> ctx.fillText(String(v), 10, yToPx(v)+4));
+
+    if(!values.length){ ctx.fillText("No data", padL+8, padT+20); return; }
+
+    const stepX = values.length>1 ? gw/(values.length-1) : 0;
+    ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#60a5fa";
+    ctx.lineWidth=2;
+
+    ctx.beginPath();
+    values.forEach((v,i)=>{
+      const x=padL+stepX*i;
+      const y=yToPx(clamp(v,0,100));
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+
+    ctx.fillStyle="rgba(229,231,235,.95)";
+    values.forEach((v,i)=>{
+      const x=padL+stepX*i;
+      const y=yToPx(clamp(v,0,100));
+      ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+    });
+
+    const stride=Math.max(1, Math.floor(labels.length/6));
+    ctx.fillStyle="rgba(148,163,184,.75)";
+    labels.forEach((lab,i)=>{
+      if(i%stride!==0 && i!==labels.length-1) return;
+      const x=padL+stepX*i;
+      ctx.fillText(lab, x-(String(lab).length*3), padT+gh+18);
+    });
+  }
+
+  function computeWeeklyAvg(s, anchorISO){
+    const startISO=getWeekStartISO(anchorISO);
+    const start=parseISODate(startISO);
+    let sum=0,cnt=0;
+    for(let i=0;i<7;i++){
+      const d=new Date(start); d.setDate(start.getDate()+i);
+      const iso=toISODate(d);
+      ensureDay(s, iso);
+      sum += computeDayStats(s, iso).pointsPercent;
+      cnt++;
+    }
+    return { startISO, avg: Math.round(sum/Math.max(1,cnt)) };
+  }
+
+  // ===== Calendar
+  const dowsArSat=["السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة"];
+
+  function matchesFilter(task, filter){
+    if(filter==="All") return true;
+    if(filter==="Work") return task.type==="Work";
+    if(filter==="PersonalWorship") return task.type==="Personal" || task.type==="Worship";
+    return true;
+  }
+
+  function renderCalendar(s, viewDate, selectedISO){
+    const cal=document.getElementById("calendar");
+    cal.innerHTML="";
+    for(let i=0;i<7;i++){
+      const h=document.createElement("div");
+      h.className="dow";
+      h.textContent=dowsArSat[i];
+      cal.appendChild(h);
+    }
+
+    const year=viewDate.getFullYear();
+    const month=viewDate.getMonth();
+    const first=new Date(year,month,1);
+
+    const firstDay=first.getDay(); // 0..6
+    const weekStartIndex=6; // Sat
+    let offset=(firstDay-weekStartIndex+7)%7;
+
+    const gridStart=new Date(first); gridStart.setDate(first.getDate()-offset);
+    const filter=s.ui.calendarFilter || "All";
+
+    for(let i=0;i<42;i++){
+      const day=new Date(gridStart); day.setDate(gridStart.getDate()+i);
+      const iso=toISODate(day);
+
+      const cell=document.createElement("div"); cell.className="cell";
+      const head=document.createElement("div"); head.className="d";
+      const left=document.createElement("span"); left.textContent=String(day.getDate());
+      head.appendChild(left); cell.appendChild(head);
+
+      const inMonth=day.getMonth()===month;
+      if(!inMonth) cell.style.opacity=".45";
+      if(iso===todayISO()) cell.style.borderColor="rgba(96,165,250,.55)";
+      if(iso===selectedISO) cell.style.borderColor="rgba(34,197,94,.55)";
+
+      const stats = computeDayStats(s, iso);
+      const tiny=document.createElement("div"); tiny.className="small";
+      ensureDay(s, iso);
+      const badCount = Number(s.days[iso].bad?.count||0);
+      tiny.textContent = `${stats.pointsPercent}% • Bad: ${badCount}`;
+      cell.appendChild(tiny);
+
+      const tasks=s.tasks.filter(t=>t.dateISO===iso).filter(t=>matchesFilter(t, filter)).slice(0,2);
+      tasks.forEach(t=>{
+        const el=document.createElement("div");
+        el.className="task"+(t.done?" done":"");
+        el.innerHTML=`<span>${t.title.length>16?t.title.slice(0,16)+"…":t.title}</span><span class="small" style="font-family:var(--mono)">${t.time||""}</span>`;
+        el.addEventListener("click", ()=>{
+          t.done=!t.done;
+          saveState(app.state);
+          refreshAll();
+        });
+        cell.appendChild(el);
+      });
+
+      cell.addEventListener("dblclick", ()=>{
+        app.selectedISO=iso;
+        document.getElementById("taskDate").value=iso;
+        refreshAll();
+      });
+
+      cal.appendChild(cell);
+    }
+
+    const monthLabel=document.getElementById("monthLabel");
+    try{ monthLabel.textContent=new Intl.DateTimeFormat("en",{timeZone:TZ, month:"long",year:"numeric"}).format(viewDate); }
+    catch(e){ monthLabel.textContent=`${year}-${String(month+1).padStart(2,"0")}`; }
+  }
+
+  function showToast(text){
+    const t=document.getElementById("toast");
+    t.textContent=text||"Saved ✅";
+    t.style.display="block";
+    clearTimeout(showToast._tm);
+    showToast._tm=setTimeout(()=>t.style.display="none", 900);
+  }
+
+  // ===== App
+  const app = {
+    state: healState(loadState()),
+    selectedISO: todayISO(),
+    viewDate: (()=>{ const d=new Date(); d.setDate(1); return d; })(),
+    top3Timer:null,
+    timerTick:null,
+    prayerTick:null
+  };
+
+  function setFocusMode(on){
+    app.state.ui.focusMode = !!on;
+    document.body.classList.toggle("focusMode", !!on);
+    document.getElementById("focusBox").style.display = on ? "block" : "none";
+    saveState(app.state);
+    applyTheme(app.state);
+    applyBackgroundQuote(app.state, app.selectedISO);
+  }
+
+  function getAdaptiveMessage(){
+    const a = parseISODate(app.selectedISO);
+    const vals=[];
+    for(let i=0;i<3;i++){
+      const d=new Date(a); d.setDate(a.getDate()-i);
+      const iso=toISODate(d);
+      ensureDay(app.state, iso);
+      vals.push(computeDayStats(app.state, iso).pointsPercent);
+    }
+    const avg = Math.round(vals.reduce((x,y)=>x+y,0)/vals.length);
+    if(avg>=80) return adaptiveMessages.high[getHashIndex(app.selectedISO)%adaptiveMessages.high.length];
+    if(avg>=50) return adaptiveMessages.mid[getHashIndex(app.selectedISO)%adaptiveMessages.mid.length];
+    return adaptiveMessages.low[getHashIndex(app.selectedISO)%adaptiveMessages.low.length];
+  }
+
+  // ===== Reports
+  function renderReports(){
+    const mode=document.getElementById("reportMode").value;
+    const box=document.getElementById("reportBox");
+    const chart=document.getElementById("chart");
+    const caption=document.getElementById("chartCaption");
+
+    let labels=[], values=[], cap="";
+
+    if(mode==="daily"){
+      cap="آخر 14 يوم (Points %) ";
+      const anchor=parseISODate(app.selectedISO);
+      for(let i=13;i>=0;i--){
+        const d=new Date(anchor); d.setDate(anchor.getDate()-i);
+        const iso=toISODate(d);
+        ensureDay(app.state, iso);
+        values.push(computeDayStats(app.state, iso).pointsPercent);
+        labels.push(iso.slice(5));
+      }
+    } else if(mode==="weekly"){
+      cap="آخر 12 أسبوع (Avg Points %) — Sat→Fri";
+      const anchor=parseISODate(app.selectedISO);
+      for(let i=11;i>=0;i--){
+        const d=new Date(anchor); d.setDate(anchor.getDate()-i*7);
+        const iso=toISODate(d);
+        const w=computeWeeklyAvg(app.state, iso);
+        values.push(w.avg);
+        labels.push(w.startISO.slice(5));
+      }
+    } else {
+      cap="آخر 12 شهر (Avg Points %)";
+      const y=parseISODate(app.selectedISO).getFullYear();
+      for(let m=0;m<12;m++){
+        const start=new Date(y,m,1);
+        const end=new Date(y,m+1,1);
+        let sum=0,cnt=0;
+        for(let d=new Date(start); d<end; d.setDate(d.getDate()+1)){
+          const iso=toISODate(d);
+          ensureDay(app.state, iso);
+          sum += computeDayStats(app.state, iso).pointsPercent;
+          cnt++;
+        }
+        values.push(cnt?Math.round(sum/cnt):0);
+        labels.push(String(m+1).padStart(2,"0"));
+      }
+    }
+
+    const s=computeDayStats(app.state, app.selectedISO);
+
+    let intent7=0;
+    const anchor=parseISODate(app.selectedISO);
+    for(let i=0;i<7;i++){
+      const d=new Date(anchor); d.setDate(anchor.getDate()-i);
+      const iso=toISODate(d);
+      ensureDay(app.state, iso);
+      intent7 += Object.values(app.state.days[iso].habitIntent||{}).some(Boolean) ? 1 : 0;
+    }
+
+    const cleanStreak = computeCleanStreak(app.state, app.selectedISO);
+    const badToday = Number(app.state.days[app.selectedISO].bad?.count||0);
+
+    box.innerHTML = `
+      <div><b>${mode.toUpperCase()}</b></div>
+      <div>Points score: <b>${s.pointsPercent}%</b> (${s.points}/${s.maxPoints})</div>
+      <div>Habit completion: <b>${s.percent}%</b> (${s.doneCount}/${s.totalHabits})</div>
+      <div>Recovery: <b>${computeRecovery(app.state, app.selectedISO)}</b></div>
+      <div>Intent days (last 7): <b>${intent7}</b></div>
+      <div>Bad habit today (abstinence): <b>${badToday}</b> • Clean streak: <b>${cleanStreak}</b></div>
+    `;
+
+    drawLineChart(chart, labels, values);
+    caption.textContent = cap;
+
+    const q=computeQuranConsistency(app.state, app.selectedISO);
+    document.getElementById("quranStats").textContent = `Streak: ${q.streak} • Longest: ${q.longest} • Avg: ${q.avgPages.toFixed(1)} pages/day`;
+    document.getElementById("quranBox").innerHTML = `
+      <div>Year total pages: <b>${q.totalPages}</b></div>
+      <div>Days with Quran: <b>${q.daysWith}</b></div>
+      <div>Current streak: <b>${q.streak}</b></div>
+      <div>Longest streak: <b>${q.longest}</b></div>
+    `;
+
+    const wi=computeWeeklyInsights(app.state, app.selectedISO);
+    document.getElementById("insightsBox").innerHTML = `
+      <div class="small">Week: ${wi.startISO} → ${wi.endISO}</div>
+      <div style="margin-top:6px">${wi.lines.map(x=>`<div>${x}</div>`).join("")}</div>
+    `;
+  }
+
+  // ===== Timer (Pomodoro)
+  function formatMMSS(sec){
+    sec=Math.max(0, Math.floor(sec));
+    const m=Math.floor(sec/60);
+    const s=sec%60;
+    return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  }
+
+  function renderTimer(){
+    document.getElementById("timerNum").textContent = formatMMSS(app.state.timer.remainingSec);
+    document.getElementById("focusTask").value = app.state.timer.focusTask || "";
+    document.getElementById("timerStart").textContent = app.state.timer.running ? "Stop" : "Start";
+  }
+
+  function setTimerMode(min){
+    app.state.timer.mode = min;
+    if(!app.state.timer.running){
+      app.state.timer.remainingSec = min*60;
+    }
+    saveState(app.state);
+    document.querySelectorAll("#timerMode button").forEach(b=>{
+      b.classList.toggle("active", Number(b.dataset.mode)===min);
+    });
+    renderTimer();
+  }
+
+  function timerTick(){
+    if(!app.state.timer.running) return;
+    app.state.timer.remainingSec -= 1;
+    if(app.state.timer.remainingSec <= 0){
+      app.state.timer.running=false;
+      app.state.timer.remainingSec=0;
+      try{
+        if("Notification" in window && Notification.permission==="granted"){
+          new Notification("Focus finished", { body: "وقت التركيز خلص ✅" });
+        }
+      }catch(e){}
+      showToast("Focus finished ✅");
+    }
+    saveState(app.state);
+    renderTimer();
+  }
+
+  function toggleTimer(){
+    app.state.timer.running = !app.state.timer.running;
+    saveState(app.state);
+    renderTimer();
+  }
+
+  function resetTimer(){
+    app.state.timer.running=false;
+    app.state.timer.remainingSec = app.state.timer.mode*60;
+    saveState(app.state);
+    renderTimer();
+  }
+
+  // ===== Rendering
+  function renderHeader(){
+    document.getElementById("todayBadge").textContent = `Selected: ${app.selectedISO} • TZ: ${TZ}`;
+    document.getElementById("daySub").textContent = fmtArabicDate(parseISODate(app.selectedISO));
+    document.getElementById("selectedDayLabel").textContent = app.selectedISO;
+
+    document.getElementById("recoveryLabel").textContent = computeRecovery(app.state, app.selectedISO);
+    document.getElementById("cleanStreakLabel").textContent = String(computeCleanStreak(app.state, app.selectedISO));
+
+    const np=getNextPrayerInfo(app.state);
+    if(!np){
+      document.getElementById("nextPrayerLabel").textContent = "—";
+    } else {
+      const mins = Math.max(0, Math.floor(np.inMs/60000));
+      const hh = Math.floor(mins/60);
+      const mm = mins%60;
+      const left = hh>0 ? `${hh}h ${mm}m` : `${mm}m`;
+      document.getElementById("nextPrayerLabel").textContent = `${np.name} (${left})`;
+    }
+  }
+
+  function renderKPIs(){
+    const s = computeDayStats(app.state, app.selectedISO);
+
+    document.getElementById("kpiScore").textContent = `${s.pointsPercent}%`;
+    document.getElementById("kpiPoints").textContent = `${s.points}/${s.maxPoints}`;
+    document.getElementById("kpiMeta").textContent = `habits ${s.doneCount}/${s.totalHabits}`;
+    document.getElementById("scoreBar").style.width = `${clamp(s.pointsPercent,0,100)}%`;
+
+    const pill=document.getElementById("statusPill");
+    pill.className="status";
+    if(s.pointsPercent>=80){ pill.classList.add("good"); pill.textContent="Great"; }
+    else if(s.pointsPercent>=50){ pill.classList.add("warn"); pill.textContent="Good"; }
+    else { pill.classList.add("bad"); pill.textContent="Needs Work"; }
+
+    const sleepHours = s.mod.sleepHours;
+    const hint=document.getElementById("sleepHint");
+    const hint2=document.getElementById("sleepBonusHint");
+
+    if(sleepHours>0 && sleepHours<6) hint.textContent = "⚠️ نوم أقل من 6 ساعات… خفف ضغط اليوم.";
+    else if(sleepHours>=7) hint.textContent = "✅ النوم محسوب كنقاط تلقائيًا (7+).";
+    else hint.textContent = "ℹ️ نقاط النوم: اكتب Sleep Hours (7+) للحصول عليها.";
+
+    if(s.mod.bonus>0) hint2.textContent = "🎁 Bonus: 8+ ساعات نوم (+1 نقطة).";
+    else if(s.mod.penalty>0) hint2.textContent = "⚠️ Penalty: <6 ساعات نوم (-1 نقطة).";
+    else hint2.textContent = "";
+  }
+
+  function renderMessage(){
+    const idx = app.state.ui.messageIndex || 0;
+    const base = app.state.messages[idx % app.state.messages.length];
+    const adaptive = getAdaptiveMessage();
+    const msg = (idx % 2 === 1) ? adaptive : base;
+
+    document.getElementById("faithType").textContent = msg.type;
+    document.getElementById("faithContent").textContent = msg.text;
+  }
+
+  function renderTop3(){
+    ensureDay(app.state, app.selectedISO);
+    document.getElementById("top3").value = app.state.days[app.selectedISO].top3 || "";
+  }
+
+  function renderMetrics(){
+    ensureDay(app.state, app.selectedISO);
+    const grid=document.getElementById("metricsGrid");
+    grid.innerHTML="";
+    const mx=app.state.days[app.selectedISO].metrics;
+
+    metricDefs.forEach(def=>{
+      const box=document.createElement("div"); box.className="metric";
+      const label=document.createElement("div"); label.className="label";
+      label.innerHTML = `<b>${def.label}</b><span class="small">${def.unit}</span>`;
+      const input=document.createElement("input");
+      input.type="number"; input.min=def.min; input.max=def.max; input.step=def.step;
+      input.value=String(mx[def.key] ?? 0);
+
+      input.addEventListener("change", ()=>{
+        mx[def.key] = Number(input.value || 0);
+        applyAutoRules(app.state, app.selectedISO);
+        saveState(app.state);
+        refreshAll();
+      });
+
+      box.appendChild(label); box.appendChild(input);
+      grid.appendChild(box);
+    });
+  }
+
+  function renderBudget(){
+    ensureDay(app.state, app.selectedISO);
+    const grid=document.getElementById("budgetGrid");
+    grid.innerHTML="";
+    const d=app.state.days[app.selectedISO];
+    const b=d.budget;
+    const mx=d.metrics;
+
+    budgetDefs.forEach(def=>{
+      const box=document.createElement("div"); box.className="metric";
+      const label=document.createElement("div"); label.className="label";
+
+      const actual = Number(mx[def.actualFrom] || 0) * (def.actualScale||1);
+      const planned = Number(b[def.key] || 0);
+      const delta = actual - planned;
+      const deltaTxt = (planned>0) ? (delta>=0 ? `+${delta}` : `${delta}`) : "";
+
+      label.innerHTML = `<b>${def.label}</b><span class="small">Actual: ${actual} ${def.unit}${deltaTxt?(" • Δ "+deltaTxt):""}</span>`;
+
+      const input=document.createElement("input");
+      input.type="number"; input.min=def.min; input.max=def.max; input.step=def.step;
+      input.value=String(planned);
+
+      input.addEventListener("change", ()=>{
+        b[def.key] = Number(input.value || 0);
+        saveState(app.state);
+        showToast("Budget saved ✅");
+        refreshAll();
+      });
+
+      box.appendChild(label);
+      box.appendChild(input);
+      grid.appendChild(box);
+    });
+  }
+
+  function renderBadHabit(){
+    ensureDay(app.state, app.selectedISO);
+    const d = app.state.days[app.selectedISO];
+    const cfg = app.state.badHabit || { name:"العادة السيئة", goal:"avoid", dailyLimit:0, triggers:["آخر"] };
+
+    const grid = document.getElementById("badHabitGrid");
+    const hint = document.getElementById("badHint");
+    if(!grid || !hint) return;
+
+    const count = Number(d.bad.count||0);
+    const clean = count === 0;
+    const status = clean ? "✅ يوم نظيف" : `⚠️ حصلت ${count} مرة`;
+
+    hint.textContent = `${cfg.name} • ${status} • Urge: ${d.bad.urge}/5`;
+
+    grid.innerHTML = "";
+
+    // Count
+    const box1 = document.createElement("div"); box1.className="metric";
+    box1.innerHTML = `
+      <div class="label">
+        <b>Count (اليوم)</b>
+        <span class="small">Goal: 0 (امتناع تام)</span>
+      </div>
+    `;
+    const in1 = document.createElement("input");
+    in1.type="number"; in1.min="0"; in1.step="1"; in1.value=String(count);
+    in1.addEventListener("change", ()=>{
+      d.bad.count = Math.max(0, Number(in1.value||0));
+      saveState(app.state); refreshAll(); showToast("Saved ✅");
+    });
+    box1.appendChild(in1);
+
+    // Urge
+    const box2 = document.createElement("div"); box2.className="metric";
+    box2.innerHTML = `
+      <div class="label">
+        <b>Urge (1–5)</b>
+        <span class="small">درجة الرغبة/الضغط</span>
+      </div>
+    `;
+    const in2 = document.createElement("input");
+    in2.type="number"; in2.min="1"; in2.max="5"; in2.step="1"; in2.value=String(d.bad.urge ?? 3);
+    in2.addEventListener("change", ()=>{
+      d.bad.urge = Math.max(1, Math.min(5, Number(in2.value||3)));
+      saveState(app.state); refreshAll(); showToast("Saved ✅");
+    });
+    box2.appendChild(in2);
+
+    // Trigger
+    const box3 = document.createElement("div"); box3.className="metric";
+    box3.innerHTML = `
+      <div class="label">
+        <b>Trigger</b>
+        <span class="small">المحفّز</span>
+      </div>
+    `;
+    const sel = document.createElement("select");
+    (cfg.triggers||["آخر"]).forEach(t=>{
+      const o=document.createElement("option"); o.value=t; o.textContent=t;
+      sel.appendChild(o);
+    });
+    if(d.bad.trigger) sel.value = d.bad.trigger;
+    sel.addEventListener("change", ()=>{
+      d.bad.trigger = sel.value || "";
+      saveState(app.state); refreshAll(); showToast("Saved ✅");
+    });
+    box3.appendChild(sel);
+
+    // Note
+    const box4 = document.createElement("div"); box4.className="metric";
+    box4.innerHTML = `
+      <div class="label">
+        <b>Note</b>
+        <span class="small">ملاحظة سريعة</span>
+      </div>
+    `;
+    const in4 = document.createElement("input");
+    in4.placeholder="مثال: كنت متوتر…";
+    in4.value = d.bad.note || "";
+    in4.addEventListener("input", ()=>{
+      clearTimeout(renderBadHabit._t);
+      renderBadHabit._t=setTimeout(()=>{
+        d.bad.note = in4.value || "";
+        saveState(app.state); showToast("Auto-saved ✅");
+      }, 350);
+    });
+    box4.appendChild(in4);
+
+    [box1,box2,box3,box4].forEach(x=>grid.appendChild(x));
+  }
+
+  function renderHabits(){
+    ensureDay(app.state, app.selectedISO);
+    applyAutoRules(app.state, app.selectedISO);
+
+    const list=document.getElementById("habitsList");
+    list.innerHTML="";
+    const doneMap=app.state.days[app.selectedISO].habitDone;
+    const intentMap=app.state.days[app.selectedISO].habitIntent;
+
+    app.state.habits.forEach(h=>{
+      const item=document.createElement("div"); item.className="item";
+
+      const meta=document.createElement("div"); meta.className="meta";
+      const label=document.createElement("label");
+      const cb=document.createElement("input");
+      cb.type="checkbox"; cb.checked=!!doneMap[h.id];
+
+      if(h.id==="sleep"){
+        cb.disabled=true;
+        cb.title="Auto: set Sleep Hours >= 7";
+      }
+
+      const title=document.createElement("div");
+      title.innerHTML=`<div>${h.name}</div><div class="small">${h.category}</div>`;
+      label.appendChild(cb); label.appendChild(title);
+
+      cb.addEventListener("change", ()=>{
+        doneMap[h.id]=cb.checked;
+        saveState(app.state);
+        refreshAll();
+      });
+
+      const right=document.createElement("div");
+      right.style.display="flex";
+      right.style.alignItems="center";
+      right.style.gap="8px";
+
+      const pts=document.createElement("span");
+      pts.className="pts";
+      pts.textContent=`+${h.points}`;
+
+      const intentBtn=document.createElement("button");
+      intentBtn.style.padding="8px 10px";
+      intentBtn.style.borderRadius="999px";
+      intentBtn.textContent = intentMap[h.id] ? "نية لله ✅" : "نية لله";
+      intentBtn.addEventListener("click", ()=>{
+        intentMap[h.id] = !intentMap[h.id];
+        saveState(app.state);
+        refreshAll();
+      });
+
+      right.appendChild(intentBtn);
+      right.appendChild(pts);
+
+      meta.appendChild(label);
+      item.appendChild(meta);
+      item.appendChild(right);
+      list.appendChild(item);
+    });
+  }
+
+  function renderBadges(){
+    const list=document.getElementById("badgesList");
+    list.innerHTML="";
+    const badges = buildBadges(app.state, app.selectedISO);
+    badges.forEach(b=>{
+      const it=document.createElement("div");
+      it.className="item";
+      it.innerHTML = `<div><b>${b.title}</b><div class="small">${b.desc}</div></div><span class="small">🏅</span>`;
+      list.appendChild(it);
+    });
+  }
+
+  function renderHeatmap(){
+    const root=document.getElementById("heatmap");
+    root.innerHTML="";
+    const anchor=parseISODate(app.selectedISO);
+
+    for(let i=13;i>=0;i--){
+      const d=new Date(anchor); d.setDate(anchor.getDate()-i);
+      const iso=toISODate(d);
+      ensureDay(app.state, iso);
+      const p=computeDayStats(app.state, iso).pointsPercent;
+      const bad = Number(app.state.days[iso].bad?.count||0);
+
+      const cell=document.createElement("div");
+      cell.className="heatCell";
+      cell.title = `${iso} • ${p}% • Bad:${bad}`;
+
+      const a = p>=80 ? 0.28 : p>=50 ? 0.18 : p>0 ? 0.10 : 0.05;
+      if(p>=80) cell.style.background = `rgba(34,197,94,${a})`;
+      else if(p>=50) cell.style.background = `rgba(96,165,250,${a})`;
+      else if(p>0) cell.style.background = `rgba(245,158,11,${a})`;
+      else cell.style.background = `rgba(148,163,184,.06)`;
+
+      cell.textContent = String(d.getDate());
+      cell.addEventListener("click", ()=>{
+        app.selectedISO=iso;
+        document.getElementById("taskDate").value=iso;
+        refreshAll();
+      });
+      root.appendChild(cell);
+    }
+  }
+
+  function renderSelectedTasks(){
+    const list=document.getElementById("selectedTasks");
+    list.innerHTML="";
+
+    const filter=app.state.ui.calendarFilter || "All";
+    const tasks=app.state.tasks
+      .filter(t=>t.dateISO===app.selectedISO)
+      .filter(t=>matchesFilter(t, filter))
+      .sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+
+    if(!tasks.length){
+      const e=document.createElement("div"); e.className="small"; e.textContent="لا توجد مهام في هذا اليوم حسب الفلتر.";
+      list.appendChild(e); return;
+    }
+
+    tasks.forEach(t=>{
+      const item=document.createElement("div"); item.className="item";
+      const left=document.createElement("div");
+      left.innerHTML = `<div>${t.title}</div><div class="small">${t.type}${t.time?(" • "+t.time):""}${t.sourceId?(" • weekly"): ""}</div>`;
+
+      const right=document.createElement("div"); right.style.display="flex"; right.style.gap="8px";
+      const btnDone=document.createElement("button");
+      btnDone.textContent=t.done?"Undo":"Done";
+      btnDone.addEventListener("click", ()=>{
+        t.done=!t.done;
+        saveState(app.state);
+        refreshAll();
+      });
+
+      const btnDel=document.createElement("button");
+      btnDel.className="danger";
+      btnDel.textContent="Delete";
+      btnDel.addEventListener("click", ()=>{
+        app.state.tasks = app.state.tasks.filter(x=>x.id!==t.id);
+        saveState(app.state);
+        refreshAll();
+      });
+
+      right.appendChild(btnDone);
+      right.appendChild(btnDel);
+
+      item.appendChild(left);
+      item.appendChild(right);
+      list.appendChild(item);
+    });
+  }
+
+  // ===== Modals
+  function openModal(id){ document.getElementById(id).style.display="flex"; }
+  function closeModal(id){ document.getElementById(id).style.display="none"; }
+
+  function loadCheckinToUI(){
+    ensureDay(app.state, app.selectedISO);
+    const c=app.state.days[app.selectedISO].checkin;
+    document.getElementById("ciSleepQuality").value = c.sleepQuality ?? 3;
+    document.getElementById("ciEnergy").value = c.energy ?? "Medium";
+    document.getElementById("ciMood").value = c.mood ?? "🙂";
+    document.getElementById("ciIntention").value = c.intention ?? "";
+  }
+
+  function saveCheckinFromUI(){
+    ensureDay(app.state, app.selectedISO);
+    const c=app.state.days[app.selectedISO].checkin;
+    c.sleepQuality = clamp(Number(document.getElementById("ciSleepQuality").value||3), 1, 5);
+    c.energy = document.getElementById("ciEnergy").value || "Medium";
+    c.mood = document.getElementById("ciMood").value || "🙂";
+    c.intention = document.getElementById("ciIntention").value || "";
+    saveState(app.state);
+    refreshAll(false);
+    showToast("Check-in saved ✅");
+  }
+
+  function loadReviewToUI(){
+    ensureDay(app.state, app.selectedISO);
+    const r=app.state.days[app.selectedISO].review;
+    document.getElementById("rvGood").value = r.good || "";
+    document.getElementById("rvBlocked").value = r.blocked || "";
+    document.getElementById("rvImprove").value = r.improve || "";
+  }
+
+  function saveReviewFromUI(){
+    ensureDay(app.state, app.selectedISO);
+    const r=app.state.days[app.selectedISO].review;
+    r.good = document.getElementById("rvGood").value || "";
+    r.blocked = document.getElementById("rvBlocked").value || "";
+    r.improve = document.getElementById("rvImprove").value || "";
+    saveState(app.state);
+    refreshAll(false);
+    showToast("Review saved ✅");
+  }
+
+  // ===== Quick add
+  function fillQuickHabitList(){
+    const sel=document.getElementById("qaHabit");
+    sel.innerHTML="";
+    app.state.habits.forEach(h=>{
+      const o=document.createElement("option");
+      o.value=h.id; o.textContent=h.name;
+      sel.appendChild(o);
+    });
+  }
+
+  // ===== Top3 autosave
+  function wireTop3(){
+    const el=document.getElementById("top3");
+    el.addEventListener("input", ()=>{
+      clearTimeout(app.top3Timer);
+      app.top3Timer = setTimeout(()=>{
+        ensureDay(app.state, app.selectedISO);
+        app.state.days[app.selectedISO].top3 = el.value || "";
+        saveState(app.state);
+        showToast("Auto-saved ✅");
+      }, 450);
+    });
+  }
+
+  // ===== Prayer UI
+  function loadPrayerUI(){
+    const pt=app.state.settings.prayerTimes||{};
+    document.getElementById("optPrayerOn").checked = !!app.state.settings.prayerOn;
+    document.getElementById("ptFajr").value = pt.fajr || "";
+    document.getElementById("ptDhuhr").value = pt.dhuhr || "";
+    document.getElementById("ptAsr").value = pt.asr || "";
+    document.getElementById("ptMaghrib").value = pt.maghrib || "";
+    document.getElementById("ptIsha").value = pt.isha || "";
+  }
+  function savePrayerUI(){
+    app.state.settings.prayerOn = !!document.getElementById("optPrayerOn").checked;
+    app.state.settings.prayerTimes = {
+      fajr: document.getElementById("ptFajr").value.trim() || "05:00",
+      dhuhr: document.getElementById("ptDhuhr").value.trim() || "12:00",
+      asr: document.getElementById("ptAsr").value.trim() || "15:30",
+      maghrib: document.getElementById("ptMaghrib").value.trim() || "17:30",
+      isha: document.getElementById("ptIsha").value.trim() || "19:00"
+    };
+    saveState(app.state);
+    schedulePrayerNotifications(app.state);
+    refreshAll();
+    showToast("Prayer settings saved ✅");
+  }
+
+  function loadBadHabitSettingsUI(){
+    const bh=app.state.badHabit || {name:"العادة السيئة", triggers:["آخر"], goal:"avoid", dailyLimit:0};
+    document.getElementById("optBadName").value = bh.name || "العادة السيئة";
+    document.getElementById("optBadTriggers").value = (bh.triggers||["آخر"]).join(", ");
+  }
+  function saveBadHabitSettingsFromUI(){
+    const name = (document.getElementById("optBadName").value || "").trim() || "العادة السيئة";
+    const trgTxt = (document.getElementById("optBadTriggers").value || "").trim();
+    const triggers = trgTxt
+      ? trgTxt.split(",").map(x=>x.trim()).filter(Boolean).slice(0,20)
+      : ["آخر"];
+    app.state.badHabit = { ...app.state.badHabit, name, triggers, goal:"avoid", dailyLimit:0 };
+    saveState(app.state);
+    refreshAll(false);
+    showToast("Saved ✅");
+  }
+
+  // ===== Settings
+  function openSettings(){
+    document.getElementById("optAccent").value = app.state.settings.accent;
+    document.getElementById("optBgStyle").value = app.state.settings.bgStyle;
+    document.getElementById("optBgAnim").checked = !!app.state.settings.bgAnim;
+    document.getElementById("optHueSpin").checked = !!app.state.settings.hueSpin;
+    document.getElementById("optIntensity").value = String(clamp(app.state.settings.bgIntensity,0,1));
+    document.getElementById("optBgQuote").checked = !!app.state.settings.bgQuote;
+    loadPrayerUI();
+    loadBadHabitSettingsUI();
+    openModal("modalSettingsBack");
+  }
+
+  function applySettingsFromUI(){
+    app.state.settings.accent = document.getElementById("optAccent").value || "#60a5fa";
+    app.state.settings.bgStyle = document.getElementById("optBgStyle").value || "aurora";
+    app.state.settings.bgAnim = !!document.getElementById("optBgAnim").checked;
+    app.state.settings.hueSpin = !!document.getElementById("optHueSpin").checked;
+    app.state.settings.bgIntensity = clamp(Number(document.getElementById("optIntensity").value||0.28),0,1);
+    app.state.settings.bgQuote = !!document.getElementById("optBgQuote").checked;
+    app.state.settings.prayerOn = !!document.getElementById("optPrayerOn").checked;
+    saveState(app.state);
+    schedulePrayerNotifications(app.state);
+    refreshAll();
+    showToast("Settings saved ✅");
+  }
+
+  // ===== Refresh
+  function refreshAll(save=true){
+    app.state = healState(app.state);
+    ensureDay(app.state, app.selectedISO);
+
+    ensureRecurringGenerated(app.state);
+    if(save) saveState(app.state);
+
+    applyTheme(app.state);
+    applyBackgroundQuote(app.state, app.selectedISO);
+
+    renderHeader();
+    renderKPIs();
+    renderTop3();
+    renderMessage();
+    renderBudget();
+    renderMetrics();
+    renderBadHabit();
+    renderBadges();
+    renderHeatmap();
+    renderHabits();
+    renderSelectedTasks();
+    renderCalendar(app.state, app.viewDate, app.selectedISO);
+    renderReports();
+    renderTimer();
+
+    document.getElementById("taskDate").value = app.selectedISO;
+
+    document.getElementById("btnFocus").textContent = app.state.ui.focusMode ? "Exit Focus (F)" : "Focus (F)";
+    document.body.classList.toggle("focusMode", app.state.ui.focusMode);
+    document.getElementById("focusBox").style.display = app.state.ui.focusMode ? "block" : "none";
+
+    fillQuickHabitList();
+  }
+
+  // ===== Events
+  wireTop3();
+
+  document.getElementById("saveTop3").addEventListener("click", ()=>{
+    ensureDay(app.state, app.selectedISO);
+    app.state.days[app.selectedISO].top3 = document.getElementById("top3").value || "";
+    saveState(app.state);
+    showToast("Saved ✅");
+  });
+
+  document.getElementById("nextMessage").addEventListener("click", ()=>{
+    app.state.ui.messageIndex = (app.state.ui.messageIndex||0)+1;
+    saveState(app.state);
+    renderMessage();
+  });
+
+  document.getElementById("reportMode").addEventListener("change", renderReports);
+
+  document.getElementById("prevMonth").addEventListener("click", ()=>{
+    app.viewDate.setMonth(app.viewDate.getMonth()-1);
+    refreshAll();
+  });
+  document.getElementById("nextMonth").addEventListener("click", ()=>{
+    app.viewDate.setMonth(app.viewDate.getMonth()+1);
+    refreshAll();
+  });
+
+  document.querySelectorAll("#calFilter button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      app.state.ui.calendarFilter = btn.dataset.filter;
+      saveState(app.state);
+      document.querySelectorAll("#calFilter button").forEach(b=>b.classList.toggle("active", b===btn));
+      refreshAll();
+    });
+  });
+
+  // Add task + recurring
+  function addTaskWithRepeat(title,type,dateISO,time,repeat){
+    app.state.tasks.push({ id:uid(), title, type, dateISO, time: time||"", done:false });
+    if(repeat==="weekly"){
+      const dow = dayOfWeekISO(dateISO);
+      const rid = uid();
+      app.state.recurring.push({ id: rid, title, type, time: time||"", repeat:"weekly", dow });
+    }
+    saveState(app.state);
+    ensureRecurringGenerated(app.state);
+    refreshAll();
+  }
+
+  document.getElementById("addTask").addEventListener("click", ()=>{
+    const title=document.getElementById("taskTitle").value.trim();
+    const type=document.getElementById("taskType").value;
+    const dateISO=document.getElementById("taskDate").value || app.selectedISO;
+    const time=document.getElementById("taskTime").value || "";
+    const repeat=document.getElementById("taskRepeat").value || "none";
+    if(!title) return;
+
+    addTaskWithRepeat(title,type,dateISO,time,repeat);
+    document.getElementById("taskTitle").value="";
+    showToast(repeat==="weekly" ? "Task + weekly template ✅" : "Task added ✅");
+  });
+
+  document.getElementById("btnReset").addEventListener("click", ()=>{
+    if(!confirm("Reset today's habits + metrics + budget + top3 + check-in + review + bad habit?")) return;
+    ensureDay(app.state, app.selectedISO);
+    const d=app.state.days[app.selectedISO];
+
+    Object.keys(d.habitDone).forEach(k=>d.habitDone[k]=false);
+    Object.keys(d.habitIntent).forEach(k=>d.habitIntent[k]=false);
+    metricDefs.forEach(m=>d.metrics[m.key]=0);
+    budgetDefs.forEach(b=>d.budget[b.key]=0);
+    d.top3="";
+    d.bad = { count:0, urge:3, trigger:"", note:"" };
+    d.checkin={ sleepQuality:3, energy:"Medium", mood:"🙂", intention:"" };
+    d.review={ good:"", blocked:"", improve:"" };
+
+    saveState(app.state);
+    refreshAll();
+  });
+
+  document.getElementById("wipeAll").addEventListener("click", ()=>{
+    if(!confirm("This will delete ALL stored data. Continue?")) return;
+    localStorage.removeItem(STORAGE_KEY);
+    app.state = healState(loadState());
+    app.selectedISO = todayISO();
+    app.viewDate = (()=>{ const d=new Date(); d.setDate(1); return d; })();
+    saveState(app.state);
+    refreshAll();
+  });
+
+  // Focus
+  document.getElementById("btnFocus").addEventListener("click", ()=>{
+    setFocusMode(!app.state.ui.focusMode);
+    refreshAll();
+  });
+
+  // Timer mode buttons
+  document.querySelectorAll("#timerMode button").forEach(b=>{
+    b.addEventListener("click", ()=> setTimerMode(Number(b.dataset.mode)));
+  });
+  document.getElementById("timerStart").addEventListener("click", toggleTimer);
+  document.getElementById("timerReset").addEventListener("click", resetTimer);
+  document.getElementById("focusTask").addEventListener("input", (e)=>{
+    app.state.timer.focusTask = e.target.value || "";
+    saveState(app.state);
+  });
+
+  // Settings
+  document.getElementById("btnSettings").addEventListener("click", openSettings);
+  document.getElementById("closeSettings").addEventListener("click", ()=>closeModal("modalSettingsBack"));
+  document.getElementById("modalSettingsBack").addEventListener("click", (e)=>{ if(e.target.id==="modalSettingsBack") closeModal("modalSettingsBack"); });
+
+  ["optAccent","optBgStyle","optBgAnim","optHueSpin","optIntensity","optBgQuote","optPrayerOn"].forEach(id=>{
+    document.getElementById(id).addEventListener("change", applySettingsFromUI);
+  });
+
+  document.getElementById("optBadName").addEventListener("input", ()=>{
+    clearTimeout(saveBadHabitSettingsFromUI._t);
+    saveBadHabitSettingsFromUI._t=setTimeout(saveBadHabitSettingsFromUI, 350);
+  });
+  document.getElementById("optBadTriggers").addEventListener("input", ()=>{
+    clearTimeout(saveBadHabitSettingsFromUI._t);
+    saveBadHabitSettingsFromUI._t=setTimeout(saveBadHabitSettingsFromUI, 350);
+  });
+
+  document.getElementById("ptSave").addEventListener("click", savePrayerUI);
+  document.getElementById("ptTest").addEventListener("click", ()=>{
+    try{
+      if("Notification" in window && Notification.permission==="granted"){
+        new Notification("Test notification", { body: "Prayer Mode test ✅" });
+      } else alert("Enable notifications first.");
+    }catch(e){}
+  });
+
+  document.getElementById("btnExport").addEventListener("click", ()=>{
+    document.getElementById("ioBox").value = JSON.stringify(app.state, null, 2);
+    showToast("Export ready ✅");
+  });
+  document.getElementById("btnImport").addEventListener("click", ()=>{
+    const txt=document.getElementById("ioBox").value.trim();
+    if(!txt) return;
+    try{
+      app.state = healState(JSON.parse(txt));
+      saveState(app.state);
+      schedulePrayerNotifications(app.state);
+      showToast("Imported ✅");
+      refreshAll();
+    }catch(e){ alert("Invalid JSON"); }
+  });
+
+  // Check-in
+  document.getElementById("btnCheckin").addEventListener("click", ()=>{
+    loadCheckinToUI();
+    openModal("modalCheckinBack");
+  });
+  document.getElementById("closeCheckin").addEventListener("click", ()=>closeModal("modalCheckinBack"));
+  document.getElementById("modalCheckinBack").addEventListener("click", (e)=>{ if(e.target.id==="modalCheckinBack") closeModal("modalCheckinBack"); });
+
+  document.getElementById("saveCheckin").addEventListener("click", saveCheckinFromUI);
+  ["ciSleepQuality","ciEnergy","ciMood","ciIntention"].forEach(id=>{
+    document.getElementById(id).addEventListener("change", saveCheckinFromUI);
+    document.getElementById(id).addEventListener("input", ()=> {
+      clearTimeout(saveCheckinFromUI._t);
+      saveCheckinFromUI._t = setTimeout(saveCheckinFromUI, 350);
+    });
+  });
+
+  // Review
+  document.getElementById("btnReview").addEventListener("click", ()=>{
+    loadReviewToUI();
+    openModal("modalReviewBack");
+  });
+  document.getElementById("closeReview").addEventListener("click", ()=>closeModal("modalReviewBack"));
+  document.getElementById("modalReviewBack").addEventListener("click", (e)=>{ if(e.target.id==="modalReviewBack") closeModal("modalReviewBack"); });
+
+  document.getElementById("saveReview").addEventListener("click", saveReviewFromUI);
+  ["rvGood","rvBlocked","rvImprove"].forEach(id=>{
+    document.getElementById(id).addEventListener("input", ()=>{
+      clearTimeout(saveReviewFromUI._t);
+      saveReviewFromUI._t=setTimeout(saveReviewFromUI, 450);
+    });
+  });
+
+  // Notifications button
+  document.getElementById("btnNotify").addEventListener("click", async ()=>{
+    if(!("Notification" in window)) return alert("Notifications not supported.");
+    const perm = await Notification.requestPermission();
+    if(perm==="granted"){
+      schedulePrayerNotifications(app.state);
+      alert("Notifications enabled.");
+    } else alert("Notifications not enabled.");
+  });
+
+  // Quick add
+  document.getElementById("fab").addEventListener("click", ()=>{
+    document.getElementById("qaTitle").value="";
+    document.getElementById("qaTime").value="";
+    document.getElementById("qaRepeat").value="none";
+    fillQuickHabitList();
+    openModal("modalQuickBack");
+  });
+  document.getElementById("closeQuick").addEventListener("click", ()=>closeModal("modalQuickBack"));
+  document.getElementById("modalQuickBack").addEventListener("click", (e)=>{ if(e.target.id==="modalQuickBack") closeModal("modalQuickBack"); });
+
+  document.getElementById("qaAdd").addEventListener("click", ()=>{
+    const title=document.getElementById("qaTitle").value.trim();
+    const type=document.getElementById("qaType").value;
+    const time=document.getElementById("qaTime").value || "";
+    const repeat=document.getElementById("qaRepeat").value || "none";
+    if(!title) return;
+    addTaskWithRepeat(title,type,app.selectedISO,time,repeat);
+    showToast(repeat==="weekly" ? "Task + weekly template ✅" : "Task added ✅");
+  });
+
+  document.getElementById("qaToggle").addEventListener("click", ()=>{
+    const hid=document.getElementById("qaHabit").value;
+    ensureDay(app.state, app.selectedISO);
+    const d=app.state.days[app.selectedISO];
+    d.habitDone[hid] = !d.habitDone[hid];
+    saveState(app.state);
+    showToast("Habit toggled ✅");
+    refreshAll();
+  });
+
+  // Prayer quick mark => toggle prayer habit
+  document.getElementById("qaPrayerMark").addEventListener("click", ()=>{
+    ensureDay(app.state, app.selectedISO);
+    const d=app.state.days[app.selectedISO];
+    d.habitDone.prayer = true;
+    saveState(app.state);
+    showToast("Prayer marked ✅");
+    refreshAll();
+  });
+
+  // Bad habit quick
+  document.getElementById("qaBadPlus").addEventListener("click", ()=>{
+    ensureDay(app.state, app.selectedISO);
+    const d=app.state.days[app.selectedISO];
+    d.bad.count = Math.max(0, Number(d.bad.count||0)) + 1;
+    saveState(app.state);
+    showToast("Logged (+1) ✅");
+    refreshAll();
+  });
+  document.getElementById("qaBadClean").addEventListener("click", ()=>{
+    ensureDay(app.state, app.selectedISO);
+    const d=app.state.days[app.selectedISO];
+    d.bad.count = 0;
+    saveState(app.state);
+    showToast("Clean ✅");
+    refreshAll();
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener("keydown", (e)=>{
+    const tag=(e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    const typing = tag==="input" || tag==="textarea" || tag==="select";
+    if(typing && e.key!=="Escape") return;
+
+    if(e.key==="f" || e.key==="F"){ setFocusMode(!app.state.ui.focusMode); refreshAll(); }
+    if(e.key==="c" || e.key==="C"){ loadCheckinToUI(); openModal("modalCheckinBack"); }
+    if(e.key==="r" || e.key==="R"){ loadReviewToUI(); openModal("modalReviewBack"); }
+    if(e.key==="b" || e.key==="B"){
+      ensureDay(app.state, app.selectedISO);
+      app.state.days[app.selectedISO].bad.count = Math.max(0, Number(app.state.days[app.selectedISO].bad.count||0)) + 1;
+      saveState(app.state);
+      showToast("Bad habit +1");
+      refreshAll();
+    }
+    if(e.key==="Escape"){
+      ["modalSettingsBack","modalCheckinBack","modalReviewBack","modalQuickBack"].forEach(id=>closeModal(id));
+    }
+    if(app.state.ui.focusMode && e.code==="Space"){
+      e.preventDefault();
+      toggleTimer();
+    }
+  });
+
+  // Timer interval
+  if(app.timerTick) clearInterval(app.timerTick);
+  app.timerTick = setInterval(timerTick, 1000);
+
+  // Prayer tick (update header countdown)
+  if(app.prayerTick) clearInterval(app.prayerTick);
+  app.prayerTick = setInterval(()=>renderHeader(), 15000);
+
+  // Initial
+  setFocusMode(app.state.ui.focusMode);
+  schedulePrayerNotifications(app.state);
+  refreshAll();
+});
+</script>
+</body>
+</html>  هو ده
